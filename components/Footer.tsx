@@ -18,15 +18,26 @@ export default function Footer() {
   return (
     <>
       <footer className="mt-auto border-t border-line bg-card/85 print:hidden">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-5 text-sm">
-          <div className="min-w-0">
+        <div className="mx-auto flex max-w-6xl flex-col items-center gap-4 px-4 py-5 text-center text-sm lg:grid lg:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] lg:items-center lg:gap-4 lg:text-start">
+          <div className="order-1 min-w-0 lg:justify-self-start">
             <p className="naskh font-bold text-green-900">{t("brand")}</p>
             <p className="text-xs text-muted">
-              {t("place")} · {t("footer")}
+              {t("footerCopyright")} · {t("footer")}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs font-medium text-green-800">
+          <p className="order-3 flex flex-wrap items-baseline justify-center gap-x-1.5 gap-y-0.5 text-center text-xs text-muted lg:order-2 lg:justify-self-center">
+            <span>{t("devCreditLabel")}</span>
+            <button
+              type="button"
+              onClick={() => setDevOpen(true)}
+              className={`${nameFontCls} cursor-pointer whitespace-nowrap rounded px-1 py-0.5 text-sm font-bold tracking-wide text-[#134E3A] underline decoration-[#D4AF37]/80 decoration-2 underline-offset-4 transition hover:bg-gold-soft/40 hover:text-green-900 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]`}
+            >
+              {t("devCreditName")}
+            </button>
+          </p>
+
+          <div className="order-2 flex w-full flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs font-medium text-green-800 lg:order-3 lg:w-auto lg:justify-end lg:justify-self-end">
             <Link href="/" className="hover:underline underline-offset-4">
               {t("catalogueNav")}
             </Link>
@@ -59,24 +70,7 @@ export default function Footer() {
                 <span>{t("appQrBtn")}</span>
               </button>
             )}
-          </div>
-
-          {isHome && <InstallAppButton />}
-        </div>
-
-        <div className="border-t border-line/80 bg-paper/60">
-          <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-4 py-3.5 text-center sm:flex-row sm:text-start">
-            <p className="text-xs text-muted">{t("footerCopyright")}</p>
-            <p className="flex flex-wrap items-baseline justify-center gap-x-1.5 gap-y-0.5 text-xs text-muted sm:justify-end">
-              <span>{t("devCreditLabel")}</span>
-              <button
-                type="button"
-                onClick={() => setDevOpen(true)}
-                className={`${nameFontCls} cursor-pointer whitespace-nowrap rounded px-1 py-0.5 text-sm font-bold tracking-wide text-[#134E3A] underline decoration-[#D4AF37]/80 decoration-2 underline-offset-4 transition hover:bg-gold-soft/40 hover:text-green-900 focus:outline-none focus:ring-2 focus:ring-[#D4AF37]`}
-              >
-                {t("devCreditName")}
-              </button>
-            </p>
+            {isHome && <InstallAppButton />}
           </div>
         </div>
       </footer>
