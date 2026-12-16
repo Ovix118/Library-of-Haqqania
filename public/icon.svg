@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <radialGradient id="bgGlow" cx="50%" cy="32%" r="70%">
+      <stop offset="0%" stop-color="#196149" />
+      <stop offset="100%" stop-color="#134E3A" />
+    </radialGradient>
+    <linearGradient id="goldGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E7C869" />
+      <stop offset="50%" stop-color="#D4AF37" />
+      <stop offset="100%" stop-color="#B58E26" />
+    </linearGradient>
+  </defs>
+
+  <!-- Full-bleed deep emerald background -->
+  <rect width="512" height="512" fill="url(#bgGlow)" />
+
+  <!-- Subtle outer institutional corner frame -->
+  <rect x="28" y="28" width="456" height="456" rx="52" fill="none" stroke="#D4AF37" stroke-opacity="0.32" stroke-width="3" />
+
+  <!-- Pointed Islamic Arch (Mihrab) -->
+  <path
+    d="M 116 420 L 116 236 C 116 156, 178 106, 256 72 C 334 106, 396 156, 396 236 L 396 420 Z"
+    fill="#0D3B2C"
+    fill-opacity="0.45"
+    stroke="url(#goldGrad)"
+    stroke-width="11"
+    stroke-linejoin="round"
+  />
+
+  <!-- Inner hairline arch -->
+  <path
+    d="M 136 404 L 136 240 C 136 172, 188 128, 256 98 C 324 128, 376 172, 376 240 L 376 404"
+    fill="none"
+    stroke="#D4AF37"
+    stroke-opacity="0.55"
+    stroke-width="3.5"
+    stroke-linecap="round"
+  />
+
+  <!-- Geometric 8-point star above open book -->
+  <g transform="translate(256 168)" fill="#D4AF37">
+    <rect x="-15" y="-15" width="30" height="30" rx="2" />
+    <rect x="-15" y="-15" width="30" height="30" rx="2" transform="rotate(45)" />
+    <circle r="7" fill="#134E3A" />
+  </g>
+
+  <!-- Open Book (Kitab) inside archway -->
+  <g stroke="url(#goldGrad)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round">
+    <!-- Left page -->
+    <path
+      d="M 256 248 C 228 232, 186 228, 156 238 L 156 346 C 186 336, 228 340, 256 358 Z"
+      fill="#FDFBF7"
+      fill-opacity="0.12"
+    />
+    <!-- Right page -->
+    <path
+      d="M 256 248 C 284 232, 326 228, 356 238 L 356 346 C 326 336, 284 340, 256 358 Z"
+      fill="#FDFBF7"
+      fill-opacity="0.12"
+    />
+  </g>
+
+  <!-- Subtle text lines on open book pages -->
+  <g stroke="#D4AF37" stroke-opacity="0.7" stroke-width="4.5" stroke-linecap="round">
+    <path d="M 178 266 C 198 261, 218 263, 236 271" fill="none" />
+    <path d="M 178 292 C 198 287, 218 289, 236 297" fill="none" />
+    <path d="M 178 318 C 198 313, 218 315, 236 323" fill="none" />
+
+    <path d="M 334 266 C 314 261, 294 263, 276 271" fill="none" />
+    <path d="M 334 292 C 314 287, 294 289, 276 297" fill="none" />
+    <path d="M 334 318 C 314 313, 294 315, 276 323" fill="none" />
+  </g>
+
+  <!-- Book cradle / Rehal accent base -->
+  <path
+    d="M 148 370 Q 256 392 364 370"
+    fill="none"
+    stroke="url(#goldGrad)"
+    stroke-width="7"
+    stroke-linecap="round"
+  />
+  <circle cx="256" cy="398" r="5.5" fill="#D4AF37" />
+</svg>

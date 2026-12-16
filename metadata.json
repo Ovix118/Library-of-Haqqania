@@ -1,0 +1,8 @@
+{
+  "name": "Darul Uloom Haqqania Library",
+  "description": "Online catalogue and digital library management system for the Central Library of Darul Uloom Haqqania, Akora Khattak.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}

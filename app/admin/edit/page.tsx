@@ -1,0 +1,372 @@
+"use client";
+import { Suspense, useEffect, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
+import { supabase, Book, BOOK_COLUMNS, LANGUAGES, ACQUISITIONS } from "@/lib/supabase";
+import { useI18n, Key } from "@/lib/i18n";
+import AdminGate from "@/components/AdminGate";
+import Cover from "@/components/Cover";
+import SubjectField from "@/components/SubjectField";
+import BookQRModal from "@/components/BookQRModal";
+import BookCoverScanner, { ExtractedCoverData } from "@/components/BookCoverScanner";
+
+const ORDINAL_VOLUMES: [RegExp, number][] = [
+  [/(?:اول|أول|الأول|پہلی|\bfirst\b|\bvol\.?\s*1\b)/i, 1],
+  [/(?:دوم|ثانی|الثاني|دوسری|\bsecond\b|\bvol\.?\s*2\b)/i, 2],
+  [/(?:سوم|ثالث|الثالث|تیسری|\bthird\b|\bvol\.?\s*3\b)/i, 3],
+  [/(?:چہارم|رابع|الرابع|چوتھی|\bfourth\b|\bvol\.?\s*4\b)/i, 4],
+  [/(?:پنجم|خامس|الخامس|پانچویں|\bfifth\b|\bvol\.?\s*5\b)/i, 5],
+  [/(?:ششم|سادس|السادس|چھٹی|\bsixth\b|\bvol\.?\s*6\b)/i, 6],
+  [/(?:ہفتم|سابع|السابع|ساتویں|\bseventh\b|\bvol\.?\s*7\b)/i, 7],
+  [/(?:ہشتم|ثامن|الثامن|آٹھویں|\beighth\b|\bvol\.?\s*8\b)/i, 8],
+  [/(?:نہم|تاسع|التاسع|نویں|\bninth\b|\bvol\.?\s*9\b)/i, 9],
+  [/(?:دہم|عاشر|العاشر|دسویں|\btenth\b|\bvol\.?\s*10\b)/i, 10],
+];
+
+function parseExtractedVolumes(raw: string | null): number | null {
+  if (!raw) return null;
+  // Normalize Urdu/Persian (۰-۹) and Arabic-Indic (٠-٩) digits to ASCII
+  const ascii = raw
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+  const numMatch = ascii.match(/\d+/);
+  if (numMatch) {
+    const n = Number(numMatch[0]);
+    if (Number.isInteger(n) && n > 0 && n <= 999) return n;
+  }
+  for (const [pattern, num] of ORDINAL_VOLUMES) {
+    if (pattern.test(raw)) return num;
+  }
+  return null;
+}
+
+type Form = Omit<Book, "id" | "created_at">;
+const createEmptyForm = (): Form => ({
+  title: "", title_roman: "", author: "", author_roman: "", publisher: "", subject: null, language: null,
+  edition: "", year: null, volumes: null, copies_total: 1, copies_available: 1, shelf: "", cover_url: null, pdf_url: "", notes: "",
+  serial_no: "", series_no: "", subject_no: "", print_type: "", acquisition: null,
+  date_added: null,
+});
+
+async function shrink(file: File): Promise<Blob> {
+  const img = await createImageBitmap(file);
+  const scale = Math.min(1, 900 / Math.max(img.width, img.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+  c.getContext("2d")!.drawImage(img, 0, 0, c.width, c.height);
+  return new Promise((r) => c.toBlob((b) => r(b!), "image/jpeg", 0.82));
+}
+
+function Editor() {
+  const searchParams = useSearchParams();
+  const id = searchParams.get("id");
+  const router = useRouter();
+  const { t, lng, val } = useI18n();
+  const [f, setF] = useState<Form>(() => {
+    const base = createEmptyForm();
+    if (id) return base;
+    const preTitle = searchParams.get("title")?.trim();
+    const preAuthor = searchParams.get("author")?.trim();
+    const preSubject = searchParams.get("subject")?.trim();
+    const preVolumes = searchParams.get("volumes")?.trim();
+    const prePrintType = searchParams.get("print_type")?.trim();
+    if (preTitle) base.title = preTitle;
+    if (preAuthor) base.author = preAuthor;
+    if (preSubject) base.subject = preSubject;
+    if (preVolumes) {
+      const parsedVol = Number(preVolumes);
+      if (Number.isInteger(parsedVol) && parsedVol > 0) base.volumes = parsedVol;
+    }
+    if (prePrintType) base.print_type = prePrintType;
+    return base;
+  });
+  const [loaded, setLoaded] = useState(!id);
+  const [err, setErr] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [showQr, setShowQr] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!id) {
+      setF((prev) => (prev.date_added ? prev : { ...prev, date_added: new Date().toISOString().slice(0, 10) }));
+      return;
+    }
+    (async () => {
+      try {
+        const { data } = await supabase.from("books").select(BOOK_COLUMNS).eq("id", id).maybeSingle();
+        if (active && data) {
+          const rest = { ...(data as Record<string, unknown>) };
+          delete rest.id;
+          delete rest.created_at;
+          setF(rest as Form);
+        }
+      } catch {
+        // Leave default state and finish loading cleanly
+      } finally {
+        if (active) setLoaded(true);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }));
+
+  const upload = async (file?: File) => {
+    if (!file) return;
+    setUploading(true); setErr("");
+    try {
+      const blob = await shrink(file);
+      const path = `${crypto.randomUUID()}.jpg`;
+      const { error } = await supabase.storage.from("covers").upload(path, blob, { contentType: "image/jpeg" });
+      if (error) throw error;
+      set("cover_url", supabase.storage.from("covers").getPublicUrl(path).data.publicUrl);
+    } catch (e) { setErr(String((e as Error).message ?? e)); }
+    setUploading(false);
+  };
+
+  const applyScannedCover = (extracted: ExtractedCoverData) => {
+    const parsedVol = parseExtractedVolumes(extracted.volumes);
+    setF((prev) => ({
+      ...prev,
+      title: extracted.title ?? prev.title,
+      author: extracted.author ?? prev.author,
+      publisher: extracted.publisher ?? prev.publisher,
+      subject: extracted.subject ?? prev.subject,
+      volumes: parsedVol ?? prev.volumes,
+      print_type: extracted.print_type ?? prev.print_type,
+      copies_total: prev.copies_total ?? 1,
+      copies_available: prev.copies_available ?? 1,
+    }));
+  };
+
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (busy || uploading) return;
+    setErr("");
+    if (!f.title.trim()) return setErr(t("required"));
+
+    const total = f.copies_total;
+    const avail = f.copies_available;
+    if (total == null || !Number.isInteger(total) || total < 1) {
+      return setErr(t("copiesTotalMinErr"));
+    }
+    if (avail == null || !Number.isInteger(avail) || avail < 0) {
+      return setErr(t("copiesAvailMinErr"));
+    }
+    if (avail > total) {
+      return setErr(t("copiesErr"));
+    }
+    if (f.volumes != null && (!Number.isInteger(f.volumes) || f.volumes < 1)) {
+      return setErr(t("volumesMinErr"));
+    }
+    if (f.pdf_url && f.pdf_url.trim() && !/^https:\/\/[^\s<>"']+$/i.test(f.pdf_url.trim())) {
+      return setErr(t("badLink"));
+    }
+
+    const safeTotal = Math.max(1, Math.trunc(total));
+    const safeAvail = Math.min(safeTotal, Math.max(0, Math.trunc(avail)));
+
+    setBusy(true);
+    try {
+      const clean = Object.fromEntries(
+        Object.entries(f).map(([k, v]) => [k, typeof v === "string" ? (k === "title" ? v.trim() : v.trim() || null) : v])
+      ) as Form;
+      clean.copies_total = safeTotal;
+      clean.copies_available = safeAvail;
+      const { error } = id ? await supabase.from("books").update(clean).eq("id", id) : await supabase.from("books").insert(clean);
+      if (error) {
+        if (error.message.includes("pdf_url_https")) return setErr(t("badLink"));
+        if (error.message.includes("books_serial_unique")) return setErr(t("serialTaken"));
+        return setErr(error.message);
+      }
+      router.push("/admin/");
+    } catch (saveErr) {
+      setErr(String((saveErr as Error)?.message ?? saveErr));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (!loaded) return <p className="py-20 text-center text-muted">{t("loading")}</p>;
+
+  const input = "mt-1 w-full rounded-lg border border-line bg-white px-3 py-2.5";
+  const text = (k: keyof Form, label: Key, opts: { dir?: "ltr" | "rtl"; full?: boolean } = {}) => (
+    <label className={`block text-sm ${opts.full ? "sm:col-span-2" : ""}`}>{t(label)}
+      <input dir={opts.dir} value={(f[k] as string) ?? ""} onChange={(e) => set(k, e.target.value as never)} className={input} />
+    </label>
+  );
+  const num = (
+    k: "volumes" | "copies_total" | "copies_available" | "year",
+    label: Key,
+    opts: { min?: number; max?: number; required?: boolean } = {}
+  ) => (
+    <label className="block text-sm">{t(label)}
+      <input
+        type="number"
+        inputMode="numeric"
+        step={1}
+        min={opts.min}
+        max={opts.max}
+        required={opts.required}
+        dir="ltr"
+        value={f[k] ?? ""}
+        onChange={(e) => {
+          const next = e.target.value === "" ? null : Number(e.target.value);
+          if (k === "copies_total" && next != null && Number.isFinite(next)) {
+            const clampedTotal = Math.max(1, Math.trunc(next));
+            setF((p) => ({
+              ...p,
+              copies_total: clampedTotal,
+              copies_available:
+                p.copies_available != null
+                  ? Math.min(clampedTotal, Math.max(0, p.copies_available))
+                  : clampedTotal,
+            }));
+            return;
+          }
+          if (k === "copies_available" && next != null && Number.isFinite(next)) {
+            setF((p) => {
+              const maxAvail = p.copies_total != null ? Math.max(1, Math.trunc(p.copies_total)) : Infinity;
+              return {
+                ...p,
+                copies_available: Math.min(maxAvail, Math.max(0, Math.trunc(next))),
+              };
+            });
+            return;
+          }
+          set(k, next as never);
+        }}
+        className={input}
+      />
+    </label>
+  );
+
+  return (
+    <>
+    <form onSubmit={save} className="rounded-2xl border border-line bg-card p-4 sm:p-6">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+        <h1 className="nastaliq text-xl font-bold text-green-900">{id ? t("editBook") : t("newBook")}</h1>
+        {id && (
+          <button
+            type="button"
+            onClick={() => setShowQr(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg border border-gold bg-gold-soft/50 px-3 py-1.5 text-xs font-semibold text-green-900 transition hover:bg-gold-soft"
+          >
+            <svg className="h-4 w-4 shrink-0 text-[#134E3A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 3h3m3 0h-3m0-3v6" />
+            </svg>
+            <span>{t("qrCode")}</span>
+          </button>
+        )}
+      </div>
+      {!id && (
+        <BookCoverScanner
+          onExtracted={applyScannedCover}
+          onUseAsCover={upload}
+          uploadingCover={uploading}
+          hasCustomCover={Boolean(f.cover_url)}
+        />
+      )}
+      <div className="grid gap-6 md:grid-cols-[200px_1fr]">
+        <div>
+          <div className="mx-auto w-40 md:w-full"><Cover book={{ ...f, title: f.title || "—" }} /></div>
+          <label className="mt-3 block cursor-pointer rounded-lg border border-dashed border-green-700 px-3 py-2.5 text-center text-sm text-green-800">
+            {uploading ? t("loading") : t("cover")}
+            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
+          </label>
+          <p className="mt-1 text-center text-[11px] text-muted">{t("coverHelp")}</p>
+          {f.cover_url && <button type="button" onClick={() => set("cover_url", null)} className="mt-2 w-full text-xs text-no">{t("removeCover")}</button>}
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <fieldset className="grid gap-4 rounded-xl border border-gold/50 bg-gold-soft/30 p-3 sm:col-span-2 sm:grid-cols-3">
+            <legend className="px-1 text-xs font-semibold text-gold">{t("register")}</legend>
+            {text("serial_no", "serialNo", { dir: "ltr" })}
+            {text("series_no", "seriesNo", { dir: "ltr" })}
+            {text("subject_no", "subjectNo", { dir: "ltr" })}
+            <label className="block text-sm">{t("printType")}
+              <input
+                type="text"
+                dir="auto"
+                value={f.print_type ?? ""}
+                placeholder={t("printTypePh")}
+                onChange={(e) => set("print_type", e.target.value)}
+                className={`${input} placeholder:text-muted/70`}
+              />
+            </label>
+            <label className="block text-sm">{t("acquisition")}
+              <select value={f.acquisition ?? ""} onChange={(e) => set("acquisition", e.target.value || null)} className={input}>
+                <option value="">{t("notSet")}</option>
+                {f.acquisition && !ACQUISITIONS.includes(f.acquisition) && <option value={f.acquisition}>{val(f.acquisition)}</option>}
+                {ACQUISITIONS.map((a) => <option key={a} value={a}>{val(a)}</option>)}
+              </select>
+            </label>
+            <label className="block text-sm">{t("dateAdded")}
+              <input type="date" dir="ltr" value={f.date_added ?? ""} onChange={(e) => set("date_added", e.target.value || null)} className={input} />
+            </label>
+          </fieldset>
+          <label className="block text-sm sm:col-span-2">{t("title")} *
+            <input dir="rtl" required value={f.title} onChange={(e) => set("title", e.target.value)} className={`${input} naskh text-lg`} />
+          </label>
+          {text("title_roman", "titleRoman", { dir: "ltr", full: true })}
+          {text("author", "author", { dir: "rtl" })}
+          {text("author_roman", "authorRoman", { dir: "ltr" })}
+          {text("publisher", "publisher", { full: true })}
+          <SubjectField
+            labelKey="subject"
+            value={f.subject}
+            onChange={(v) => set("subject", v)}
+            inputClassName={input}
+          />
+          <label className="block text-sm">{t("language")}
+            <select value={f.language ?? ""} onChange={(e) => set("language", e.target.value || null)} className={input}>
+              <option value="">{t("notSet")}</option>
+              {f.language && !LANGUAGES.includes(f.language) && <option value={f.language}>{lng(f.language)}</option>}
+              {LANGUAGES.map((l) => <option key={l} value={l}>{lng(l)}</option>)}
+            </select>
+          </label>
+          {num("copies_total", "copiesTotal", { min: 1, required: true })}
+          {num("copies_available", "copiesAvail", { min: 0, max: f.copies_total ?? undefined, required: true })}
+          {num("volumes", "volumes", { min: 1 })}
+          {text("shelf", "shelf")}
+          {num("year", "year", { min: 1, max: 2500 })}
+          {text("edition", "edition")}
+          {text("pdf_url", "pdfUrl", { dir: "ltr", full: true })}
+          <label className="block text-sm sm:col-span-2">{t("notes")}
+            <textarea rows={2} value={f.notes ?? ""} onChange={(e) => set("notes", e.target.value)} className={input} />
+          </label>
+        </div>
+      </div>
+      {err && <p className="mt-4 text-sm text-no">{err}</p>}
+      <div className="mt-6 flex gap-2">
+        <button disabled={busy || uploading} className="rounded-lg bg-green-800 px-6 py-2.5 font-semibold text-white disabled:opacity-60">{busy ? t("saving") : t("save")}</button>
+        <button type="button" onClick={() => router.push("/admin/")} className="rounded-lg border border-line px-6 py-2.5">{t("cancel")}</button>
+      </div>
+    </form>
+    <BookQRModal
+      book={
+        id && showQr
+          ? {
+              id,
+              title: f.title,
+              author: f.author,
+              subject: f.subject,
+              publisher: f.publisher,
+              volumes: f.volumes,
+              print_type: f.print_type,
+              shelf: f.shelf,
+              copies_total: f.copies_total,
+              serial_no: f.serial_no,
+            }
+          : null
+      }
+      onClose={() => setShowQr(false)}
+    />
+    </>
+  );
+}
+
+export default function Page() {
+  return <AdminGate><Suspense><Editor /></Suspense></AdminGate>;
+}

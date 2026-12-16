@@ -1,0 +1,165 @@
+@import "tailwindcss";
+
+@theme {
+  --color-paper: #f6f1e6;
+  --color-card: #fffdf8;
+  --color-ink: #1d2a24;
+  --color-muted: #5e6b63;
+  --color-line: #e3dccb;
+  --color-green-900: #0d3b2c;
+  --color-green-800: #12513c;
+  --color-green-700: #1a6a4f;
+  --color-gold: #b2873a;
+  --color-gold-soft: #f1e4c4;
+  --color-ok: #1f7a4d;
+  --color-ok-soft: #e1f2e8;
+  --color-no: #a33a2c;
+  --color-no-soft: #f7e3df;
+  --font-nastaliq: var(--font-nastaliq-v), "Noto Nastaliq Urdu", serif;
+  --font-naskh: var(--font-naskh-v), "Noto Naskh Arabic", serif;
+  --font-arabic: var(--font-arabic-v), "IBM Plex Sans Arabic", "Noto Naskh Arabic", sans-serif;
+  --font-latin: var(--font-latin-v), system-ui, sans-serif;
+}
+
+html { background: var(--color-paper); }
+body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+  font-family: var(--font-naskh), var(--font-latin);
+  -webkit-font-smoothing: antialiased;
+}
+html[lang="ar"] body {
+  font-family: var(--font-arabic), var(--font-naskh), sans-serif;
+  font-size: 16.5px;
+  line-height: 1.75;
+}
+html[lang="en"] body { font-family: var(--font-latin), var(--font-naskh); }
+
+.nastaliq { font-family: var(--font-nastaliq); line-height: 2.1; }
+html[lang="ar"] .nastaliq { font-family: var(--font-arabic), var(--font-naskh), sans-serif; line-height: 1.55; }
+html[lang="en"] .nastaliq { font-family: var(--font-latin); line-height: 1.4; }
+.naskh { font-family: var(--font-naskh); }
+html[lang="ar"] .naskh { line-height: 1.7; }
+.arabic { font-family: var(--font-arabic), var(--font-naskh), sans-serif; }
+.latin { font-family: var(--font-latin); }
+
+.chips { scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+
+.pattern {
+  background-color: var(--color-green-900);
+  background-image:
+    radial-gradient(circle at 25% 25%, rgba(178,135,58,.18) 0 2px, transparent 3px),
+    radial-gradient(circle at 75% 75%, rgba(178,135,58,.18) 0 2px, transparent 3px);
+  background-size: 28px 28px;
+}
+
+input, select, textarea { font: inherit; }
+:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; }
+
+/* iPhone zooms into form fields smaller than 16px */
+@media (max-width: 767px) {
+  input, select, textarea { font-size: 16px !important; }
+}
+
+@keyframes splash-ambient-pulse {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes splash-shimmer {
+  0% {
+    background-position: -200% 0;
+  }
+  100% {
+    background-position: 200% 0;
+  }
+}
+
+.splash-pulse-ring {
+  animation: splash-ambient-pulse 2.2s ease-in-out infinite;
+}
+
+.splash-shimmer-line {
+  background-image: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(212, 175, 55, 0.35) 20%,
+    rgba(245, 225, 164, 0.95) 50%,
+    rgba(212, 175, 55, 0.35) 80%,
+    transparent 100%
+  );
+  background-size: 200% 100%;
+  animation: splash-shimmer 1.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .splash-pulse-ring,
+  .splash-shimmer-line {
+    animation: none !important;
+  }
+  .splash-shimmer-line {
+    background-size: 100% 100%;
+    background-position: center;
+  }
+}
+
+@page {
+  size: A4;
+  margin: 10mm;
+}
+
+@media print {
+  html, body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  .qr-sticker-card {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .qr-sheet-dynamic {
+    display: grid !important;
+    grid-template-columns: repeat(var(--qr-cols, 2), minmax(0, 1fr)) !important;
+    gap: 3mm !important;
+  }
+  .qr-sheet-dynamic .qr-sticker-card {
+    height: var(--qr-row-h, 36.8mm) !important;
+    padding: 2mm 2.5mm !important;
+    overflow: hidden !important;
+  }
+  .qr-sheet-dynamic .qr-code-box {
+    background: #ffffff !important;
+    padding: 1.5mm !important;
+    flex-shrink: 0 !important;
+  }
+  .qr-sheet-dynamic .qr-code-box svg {
+    width: var(--qr-svg-mm, 27.5mm) !important;
+    height: var(--qr-svg-mm, 27.5mm) !important;
+    display: block !important;
+  }
+  html[data-print-mode="app-qr-poster"] body > *:not(#app-qr-print-poster) {
+    display: none !important;
+  }
+  html[data-print-mode="app-qr-poster"] #app-qr-print-poster {
+    display: flex !important;
+    min-height: 100vh;
+    width: 100%;
+    align-items: center;
+    justify-content: center;
+    background: #ffffff !important;
+    padding: 12mm;
+  }
+}

@@ -1,0 +1,209 @@
+"use client";
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { supabase, Book, BOOK_COLUMNS } from "@/lib/supabase";
+import { useI18n, Key } from "@/lib/i18n";
+import Cover from "@/components/Cover";
+import BookQRCode from "@/components/BookQRCode";
+
+export default function BookDetailView({ id }: { id: string | null }) {
+  const { t, sub, lng, val, lang, isRtl, dateLocale, numLocale } = useI18n();
+  const [book, setBook] = useState<Book | null | undefined>(undefined);
+  const [showQR, setShowQR] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    setShowQR(false);
+    if (!id) {
+      setBook(null);
+      return;
+    }
+    setBook(undefined);
+    (async () => {
+      try {
+        const { data } = await supabase
+          .from("books")
+          .select(BOOK_COLUMNS)
+          .eq("id", id)
+          .maybeSingle();
+        if (active) setBook((data as Book) ?? null);
+      } catch {
+        if (active) setBook(null);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [id]);
+
+  if (book === undefined) return <p className="py-20 text-center text-muted">{t("loading")}</p>;
+  if (book === null) {
+    return (
+      <div className="py-20 text-center">
+        <p className="text-muted">{t("noResults")}</p>
+        <Link
+          href="/"
+          className="mt-4 inline-block rounded-lg border border-green-800 px-4 py-2 text-sm font-semibold text-green-800 hover:bg-gold-soft/40"
+        >
+          {isRtl ? "→" : "←"} {t("back")}
+        </Link>
+      </div>
+    );
+  }
+
+  const date = (d: string | null) => {
+    if (!d) return null;
+    const parsed = new Date(d + "T00:00:00");
+    if (Number.isNaN(parsed.getTime())) return d;
+    return parsed.toLocaleDateString(dateLocale, { day: "numeric", month: "long", year: "numeric" });
+  };
+  const authorLine = lang === "en" ? book.author_roman || book.author : book.author;
+
+  const hasCopies = book.copies_available != null || book.copies_total != null;
+  const avail = book.copies_available ?? 0;
+  const totalCopies = book.copies_total ?? avail;
+  const isAvailable = avail > 0;
+  const fmtNum = (n: number) => n.toLocaleString(numLocale, { useGrouping: false });
+
+  // Order follows the madrasa's own register
+  const register: [Key, string | number | null][] = [
+    ["serialNo", book.serial_no],
+    ["seriesNo", book.series_no],
+    ["subjectNo", book.subject_no],
+    ["subject", book.subject ? sub(book.subject) : null],
+    ["language", book.language ? lng(book.language) : null],
+    ["volumes", book.volumes],
+    ["printType", book.print_type ? val(book.print_type) : null],
+    ["shelf", book.shelf],
+    ["acquisition", book.acquisition ? val(book.acquisition) : null],
+    ["dateAdded", date(book.date_added)],
+  ];
+  const details: [Key, string | number | null][] = [
+    ["publisher", book.publisher],
+    ["year", book.year],
+    ["edition", book.edition],
+    ["notes", book.notes],
+  ];
+  const shown = (rows: [Key, string | number | null][]) => rows.filter(([, v]) => v !== null && v !== "" && v !== undefined);
+  const fmt = (v: string | number | null) => (typeof v === "number" ? fmtNum(v) : v);
+  const table = (title: Key, rows: [Key, string | number | null][]) =>
+    shown(rows).length === 0 ? null : (
+      <section className="mt-5">
+        <h2 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gold">{t(title)}</h2>
+        <dl className="divide-y divide-line border-y border-line">
+          {shown(rows).map(([k, v]) => (
+            <div key={k} className="grid grid-cols-[120px_1fr] gap-3 py-2.5 text-sm">
+              <dt className="text-muted">{t(k)}</dt>
+              <dd className="font-semibold">{fmt(v)}</dd>
+            </div>
+          ))}
+        </dl>
+      </section>
+    );
+
+  return (
+    <div className="pt-6">
+      <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-medium text-green-800 hover:underline">
+        <span>{isRtl ? "→" : "←"}</span>
+        <span>{t("back")}</span>
+      </Link>
+      <div className="mt-4 grid gap-6 rounded-2xl border border-line bg-card p-4 sm:grid-cols-[240px_1fr] sm:p-6">
+        <div className="mx-auto w-48 sm:w-full">
+          <Cover book={book} />
+        </div>
+        <div className="min-w-0">
+          <h1 dir="rtl" className="naskh text-3xl font-bold leading-snug text-green-900">
+            {book.title}
+          </h1>
+          {book.title_roman && <p className="latin mt-1 text-sm text-muted">{book.title_roman}</p>}
+
+          <div className="mt-4 flex flex-wrap items-center gap-2.5">
+            {authorLine && (
+              <p className="inline-flex items-center gap-2 rounded-lg bg-gold-soft px-3.5 py-1.5 text-sm text-green-900">
+                <span className="text-muted">{t("author")}:</span>
+                <span
+                  dir={lang === "en" && book.author_roman ? "ltr" : "rtl"}
+                  className={`font-bold ${lang === "en" && book.author_roman ? "latin" : "naskh"}`}
+                >
+                  {authorLine}
+                </span>
+              </p>
+            )}
+            {hasCopies && (
+              <span
+                className={`inline-flex items-center gap-2 rounded-lg border px-3.5 py-1.5 text-sm font-semibold ${
+                  isAvailable
+                    ? "border-ok/25 bg-ok-soft text-ok"
+                    : "border-no/25 bg-no-soft text-no"
+                }`}
+              >
+                <span>{isAvailable ? t("available") : t("unavailable")}</span>
+                <span className="latin text-xs font-bold tabular-nums opacity-85" dir="ltr">
+                  {fmtNum(avail)} / {fmtNum(totalCopies)}
+                </span>
+              </span>
+            )}
+          </div>
+
+          {book.shelf && (
+            <div className="mt-4 flex items-center gap-2.5 rounded-xl border border-gold/45 bg-gold-soft/75 px-4 py-3 text-sm font-semibold text-green-900">
+              <svg className="h-5 w-5 shrink-0 text-[#134E3A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16M6 6v12m12-12v12" />
+              </svg>
+              <span>{t("shelfNotice").replace("{shelf}", book.shelf)}</span>
+            </div>
+          )}
+
+          {table("register", register)}
+          {table("bookDetails", details)}
+
+          <div className="mt-5 flex flex-wrap items-center gap-2.5">
+            {book.pdf_url && /^https:\/\//i.test(book.pdf_url) ? (
+              <a
+                href={book.pdf_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-block rounded-lg bg-green-800 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-green-900"
+              >
+                {t("readPdf")}
+              </a>
+            ) : (
+              <span className="inline-block rounded-lg border border-dashed border-line px-4 py-2.5 text-sm text-muted">
+                {t("pdfSoon")}
+              </span>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setShowQR((prev) => !prev)}
+              aria-expanded={showQR}
+              className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold transition ${
+                showQR
+                  ? "border-[#134E3A] bg-[#134E3A] text-white hover:bg-green-900"
+                  : "border-[#D4AF37] bg-gold-soft/45 text-[#134E3A] hover:bg-gold-soft"
+              }`}
+            >
+              <svg
+                className={`h-4 w-4 shrink-0 ${showQR ? "text-[#D4AF37]" : "text-[#134E3A]"}`}
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 3h3m3 0h-3m0-3v6"
+                />
+              </svg>
+              <span>{showQR ? t("hideBookQr") : t("showBookQr")}</span>
+            </button>
+          </div>
+
+          {showQR && <BookQRCode book={book} size={224} compact />}
+        </div>
+      </div>
+    </div>
+  );
+}
