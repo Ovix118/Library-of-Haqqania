@@ -138,18 +138,34 @@ export async function submitBookDonation(
   }
 }
 
-export async function notifyBookDonationEmail(
+export async function notifyDonationSubmission(
   input: BookDonationInput
 ): Promise<void> {
   try {
-    await fetch("/api/donate-book/", {
+    const res = await fetch("/api/notify-donation/", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(input),
       keepalive: true,
     });
-  } catch {
-    // Email notification failure must never block or fail the donor's submission
+    if (!res.ok) {
+      let detail = `HTTP ${res.status}`;
+      try {
+        const data = (await res.json()) as { error?: string };
+        if (data?.error) detail = data.error;
+      } catch {
+        // Ignore JSON parse errors on error responses
+      }
+      console.warn(
+        "[donations] Donation was saved, but email notification failed:",
+        detail
+      );
+    }
+  } catch (err) {
+    console.warn(
+      "[donations] Donation was saved, but email notification request failed:",
+      (err as Error)?.message ?? err
+    );
   }
 }
 

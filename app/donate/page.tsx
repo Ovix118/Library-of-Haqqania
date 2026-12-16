@@ -3,7 +3,11 @@
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { LANGUAGES, PRINT_TYPES } from "@/lib/supabase";
-import { isValidEmail, notifyBookDonationEmail, submitBookDonation } from "@/lib/donations";
+import {
+  isValidEmail,
+  notifyDonationSubmission,
+  submitBookDonation,
+} from "@/lib/donations";
 import { useI18n } from "@/lib/i18n";
 import SubjectField from "@/components/SubjectField";
 
@@ -131,7 +135,7 @@ export default function DonateBookPage() {
       return;
     }
 
-    void notifyBookDonationEmail(donationPayload);
+    void notifyDonationSubmission(donationPayload);
     setSubmitted(true);
     setForm(createEmptyState());
   };
