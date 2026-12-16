@@ -39,8 +39,8 @@ function DonationsManager() {
   const [rows, setRows] = useState<BookDonation[] | null>(null);
   const [filter, setFilter] = useState<FilterStatus>("all");
   const [q, setQ] = useState("");
-  const [busyId, setBusyId] = useState<string | null>(null);
-  const [confirmDelId, setConfirmDelId] = useState<string | null>(null);
+  const [busyId, setBusyId] = useState<BookDonation["id"] | null>(null);
+  const [confirmDelId, setConfirmDelId] = useState<BookDonation["id"] | null>(null);
   const [err, setErr] = useState("");
   const [toast, setToast] = useState("");
 
@@ -99,7 +99,10 @@ function DonationsManager() {
     });
   }, [rows, filter, q]);
 
-  const handleStatusChange = async (id: string, nextStatus: DonationStatus) => {
+  const handleStatusChange = async (
+    id: BookDonation["id"],
+    nextStatus: DonationStatus
+  ) => {
     setBusyId(id);
     setErr("");
     setToast("");
@@ -115,7 +118,7 @@ function DonationsManager() {
     setToast(t("donationsUpdated"));
   };
 
-  const handleDelete = async (id: string) => {
+  const handleDelete = async (id: BookDonation["id"]) => {
     setBusyId(id);
     setErr("");
     setToast("");

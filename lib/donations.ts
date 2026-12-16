@@ -9,7 +9,7 @@ export const DONATION_STATUSES: DonationStatus[] = [
 ];
 
 export type BookDonation = {
-  id: string;
+  id: string | number;
   donor_name: string;
   phone: string;
   email: string | null;
@@ -188,17 +188,18 @@ export async function fetchBookDonations(): Promise<{
 }
 
 export async function updateBookDonationStatus(
-  id: string,
+  id: string | number,
   status: DonationStatus
 ): Promise<{ error: string | null }> {
   if (!DONATION_STATUSES.includes(status)) {
     return { error: "Invalid donation status" };
   }
+  const targetId = typeof id === "string" ? id.trim() : id;
   try {
     const { error } = await supabase
       .from("book_donations")
       .update({ status, updated_at: new Date().toISOString() })
-      .eq("id", id);
+      .eq("id", targetId);
 
     if (error) return { error: error.message };
     return { error: null };
@@ -233,17 +234,22 @@ export async function fetchPendingDonationsCount(): Promise<number> {
 }
 
 export async function deleteBookDonation(
-  id: string
+  id: string | number
 ): Promise<{ error: string | null }> {
-  const cleanId = typeof id === "string" ? id.trim() : "";
-  if (!cleanId) {
-    return { error: "Invalid donation ID" };
+  if (
+    id === null ||
+    id === undefined ||
+    (typeof id === "string" && id.trim() === "") ||
+    (typeof id === "number" && !Number.isFinite(id))
+  ) {
+    return { error: "Missing donation ID" };
   }
+  const targetId = typeof id === "string" ? id.trim() : id;
   try {
     const { error } = await supabase
       .from("book_donations")
       .delete()
-      .eq("id", cleanId);
+      .eq("id", targetId);
 
     if (error) return { error: error.message };
     return { error: null };
