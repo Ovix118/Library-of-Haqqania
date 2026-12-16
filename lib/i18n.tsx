@@ -964,15 +964,10 @@ const dict = {
     ar: "تم الاستلام",
     en: "Received",
   },
-  donationStatusApproved: {
-    ur: "منظور شدہ",
-    ar: "مقبول",
-    en: "Approved",
-  },
-  donationStatusRejected: {
-    ur: "مسترد",
-    ar: "مرفوض",
-    en: "Rejected",
+  donationStatusAdded: {
+    ur: "شامل شدہ",
+    ar: "مضاف",
+    en: "Added",
   },
   donationStatusLabel: {
     ur: "کیفیت",

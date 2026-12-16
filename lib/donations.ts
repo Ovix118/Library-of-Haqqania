@@ -1,12 +1,11 @@
 import { supabase } from "./supabase";
 
-export type DonationStatus = "pending" | "received" | "approved" | "rejected";
+export type DonationStatus = "pending" | "received" | "added";
 
 export const DONATION_STATUSES: DonationStatus[] = [
   "pending",
   "received",
-  "approved",
-  "rejected",
+  "added",
 ];
 
 export type BookDonation = {
@@ -136,6 +135,21 @@ export async function submitBookDonation(
     return { error: null };
   } catch (err) {
     return { error: String((err as Error)?.message ?? err) };
+  }
+}
+
+export async function notifyBookDonationEmail(
+  input: BookDonationInput
+): Promise<void> {
+  try {
+    await fetch("/api/donate-book/", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(input),
+      keepalive: true,
+    });
+  } catch {
+    // Email notification failure must never block or fail the donor's submission
   }
 }
 

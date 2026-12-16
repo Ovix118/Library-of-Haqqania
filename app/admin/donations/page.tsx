@@ -26,13 +26,9 @@ const STATUS_META: Record<
     labelKey: "donationStatusReceived",
     badgeCls: "border-green-700/30 bg-paper text-green-900",
   },
-  approved: {
-    labelKey: "donationStatusApproved",
+  added: {
+    labelKey: "donationStatusAdded",
     badgeCls: "border-ok/30 bg-ok-soft text-ok",
-  },
-  rejected: {
-    labelKey: "donationStatusRejected",
-    badgeCls: "border-no/30 bg-no-soft text-no",
   },
 };
 
@@ -65,8 +61,7 @@ function DonationsManager() {
       all: 0,
       pending: 0,
       received: 0,
-      approved: 0,
-      rejected: 0,
+      added: 0,
     };
     for (const r of rows ?? []) {
       c.all += 1;

@@ -3,7 +3,7 @@
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { LANGUAGES, PRINT_TYPES } from "@/lib/supabase";
-import { isValidEmail, submitBookDonation } from "@/lib/donations";
+import { isValidEmail, notifyBookDonationEmail, submitBookDonation } from "@/lib/donations";
 import { useI18n } from "@/lib/i18n";
 import SubjectField from "@/components/SubjectField";
 
@@ -100,8 +100,7 @@ export default function DonateBookPage() {
         ? publicationYear
         : null;
 
-    setBusy(true);
-    const { error } = await submitBookDonation({
+    const donationPayload = {
       donor_name: form.donor_name,
       phone: form.phone,
       email: email || null,
@@ -117,7 +116,10 @@ export default function DonateBookPage() {
       print_type: form.print_type || null,
       copies,
       notes: form.notes || null,
-    });
+    };
+
+    setBusy(true);
+    const { error } = await submitBookDonation(donationPayload);
     setBusy(false);
 
     if (error) {
@@ -129,6 +131,7 @@ export default function DonateBookPage() {
       return;
     }
 
+    void notifyBookDonationEmail(donationPayload);
     setSubmitted(true);
     setForm(createEmptyState());
   };

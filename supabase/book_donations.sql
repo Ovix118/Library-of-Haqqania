@@ -18,7 +18,7 @@ create table if not exists public.book_donations (
   print_type text,
   copies integer not null default 1 check (copies >= 1),
   notes text,
-  status text not null default 'pending' check (status in ('pending', 'received', 'approved', 'rejected')),
+  status text not null default 'pending' check (status in ('pending', 'received', 'added')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
