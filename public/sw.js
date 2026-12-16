@@ -1,5 +1,5 @@
-const STATIC_CACHE = "haqqania-static-v4";
-const RUNTIME_CACHE = "haqqania-runtime-v4";
+const STATIC_CACHE = "haqqania-static-v5";
+const RUNTIME_CACHE = "haqqania-runtime-v5";
 const PRECACHE_ASSETS = [
   "/icons/icon-192x192.png",
   "/icons/icon-512x512.png",

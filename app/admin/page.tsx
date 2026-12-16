@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { supabase, Book } from "@/lib/supabase";
+import { supabase, Book, BOOK_COLUMNS } from "@/lib/supabase";
 import { useI18n } from "@/lib/i18n";
 import AdminGate from "@/components/AdminGate";
 import Cover from "@/components/Cover";
@@ -23,18 +23,64 @@ function Manage() {
   const [actionErr, setActionErr] = useState("");
   const reqId = useRef(0);
 
-  const fetchPage = (offset: number) => supabase.rpc("search_books", { q, sort: "new", p_limit: PAGE, p_offset: offset });
+  const fetchPage = async (offset: number): Promise<{ page: Page; error: string | null }> => {
+    const trimmed = q.trim();
+
+    let query = supabase
+      .from("books")
+      .select(BOOK_COLUMNS, { count: "exact" })
+      .order("created_at", { ascending: false })
+      .order("id", { ascending: false })
+      .range(offset, offset + PAGE - 1);
+
+    if (trimmed) {
+      const safe = trimmed.replace(/[,()]/g, " ").trim();
+      if (safe) {
+        query = query.or(
+          `title.ilike.%${safe}%,title_roman.ilike.%${safe}%,author.ilike.%${safe}%,author_roman.ilike.%${safe}%,publisher.ilike.%${safe}%,serial_no.ilike.%${safe}%,shelf.ilike.%${safe}%`
+        );
+      }
+    }
+
+    const direct = await query;
+    if (!direct.error && direct.data) {
+      const rows = direct.data as Book[];
+      const count = direct.count ?? rows.length;
+      if (rows.length > 0 || !trimmed) {
+        return { page: { total: count, rows }, error: null };
+      }
+    }
+
+    // Fallback to search_books RPC (e.g. for normalized Arabic/Urdu search or if direct query failed)
+    const rpc = await supabase.rpc("search_books", {
+      q: trimmed,
+      sort: "new",
+      p_limit: PAGE,
+      p_offset: offset,
+    });
+    if (!rpc.error && rpc.data) {
+      return { page: rpc.data as Page, error: null };
+    }
+
+    const errMsg = direct.error?.message || rpc.error?.message || null;
+    return { page: { total: 0, rows: [] }, error: errMsg };
+  };
 
   useEffect(() => {
     const id = ++reqId.current;
     const tm = setTimeout(async () => {
       try {
-        const { data } = await fetchPage(0);
+        const { page, error } = await fetchPage(0);
         if (id !== reqId.current) return;
-        const pg = (data as Page) ?? { total: 0, rows: [] };
-        setBooks(pg.rows); setTotal(pg.total);
-      } catch {
-        if (id === reqId.current) setBooks((prev) => prev ?? []);
+        if (error) setActionErr(error);
+        else setActionErr("");
+        setBooks(page.rows);
+        setTotal(page.total);
+      } catch (e) {
+        if (id === reqId.current) {
+          setActionErr(String((e as Error)?.message ?? e));
+          setBooks((prev) => prev ?? []);
+        }
       }
     }, q ? 250 : 0);
     return () => clearTimeout(tm);
@@ -45,10 +91,12 @@ function Manage() {
     if (!books) return;
     const id = reqId.current; setMore(true);
     try {
-      const { data } = await fetchPage(books.length);
-      if (id === reqId.current && data) setBooks((b) => [...(b ?? []), ...(data as Page).rows]);
-    } catch {
-      // Keep existing list visible
+      const { page, error } = await fetchPage(books.length);
+      if (id !== reqId.current) return;
+      if (error) setActionErr(error);
+      else if (page.rows.length > 0) setBooks((b) => [...(b ?? []), ...page.rows]);
+    } catch (e) {
+      setActionErr(String((e as Error)?.message ?? e));
     } finally {
       setMore(false);
     }

@@ -39,6 +39,7 @@ export default function AdminGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    if (session === undefined) return;
     if (!session) {
       setIsAdmin(null);
       fetch("/api/admin/session/", { method: "DELETE" }).catch(() => {});

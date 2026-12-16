@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { supabase, Book, SUBJECTS, LANGUAGES } from "@/lib/supabase";
+import { supabase, Book, BOOK_COLUMNS, SUBJECTS, LANGUAGES } from "@/lib/supabase";
 import { useI18n } from "@/lib/i18n";
 import BookCard from "@/components/BookCard";
 
@@ -25,8 +25,15 @@ export default function Catalogue() {
     let active = true;
     (async () => {
       try {
-        const { data } = await supabase.rpc("library_stats");
-        if (active && data) setStats(data as Stats);
+        const { data, error } = await supabase.rpc("library_stats");
+        if (active && !error && data) {
+          setStats(data as Stats);
+          return;
+        }
+        const { count } = await supabase.from("books").select("id", { count: "exact", head: true });
+        if (active && typeof count === "number") {
+          setStats((prev) => ({ ...prev, titles: count }));
+        }
       } catch {
         // Keep zero-initialized stats gracefully if offline
       }
@@ -36,17 +43,78 @@ export default function Catalogue() {
     };
   }, []);
 
-  const fetchPage = (offset: number) =>
-    supabase.rpc("search_books", { q, f_subject: subject, f_language: language, only_available: onlyAvail, sort, p_limit: PAGE, p_offset: offset });
+  const queryBooksDirect = async (offset: number): Promise<Page | null> => {
+    const trimmed = q.trim();
+    let req = supabase
+      .from("books")
+      .select(BOOK_COLUMNS, { count: "exact" });
+
+    if (subject) req = req.eq("subject", subject);
+    if (language) req = req.eq("language", language);
+    if (onlyAvail) req = req.gt("copies_available", 0);
+
+    if (trimmed) {
+      const safe = trimmed.replace(/[,()]/g, " ").trim();
+      if (safe) {
+        req = req.or(
+          `title.ilike.%${safe}%,title_roman.ilike.%${safe}%,author.ilike.%${safe}%,author_roman.ilike.%${safe}%,publisher.ilike.%${safe}%,serial_no.ilike.%${safe}%,shelf.ilike.%${safe}%`
+        );
+      }
+    }
+
+    if (sort === "new") {
+      req = req.order("created_at", { ascending: false }).order("id", { ascending: false });
+    } else {
+      req = req.order("title", { ascending: true }).order("created_at", { ascending: false });
+    }
+
+    const { data, count, error } = await req.range(offset, offset + PAGE - 1);
+    if (error || !data) return null;
+    const rows = data as Book[];
+    return { total: count ?? rows.length, rows };
+  };
+
+  const fetchPage = async (offset: number): Promise<Page> => {
+    const trimmed = q.trim();
+
+    // When sorting by newest without a search term, query public.books ordered by created_at DESC
+    // directly so newly imported/created books always surface first regardless of date_added or NULL fields.
+    if (sort === "new" && !trimmed) {
+      const direct = await queryBooksDirect(offset);
+      if (direct) return direct;
+    }
+
+    const { data, error } = await supabase.rpc("search_books", {
+      q: trimmed,
+      f_subject: subject,
+      f_language: language,
+      only_available: onlyAvail,
+      sort,
+      p_limit: PAGE,
+      p_offset: offset,
+    });
+
+    const rpcPage = !error && data ? (data as Page) : null;
+    if (rpcPage && rpcPage.rows.length > 0) {
+      return rpcPage;
+    }
+
+    const fallback = await queryBooksDirect(offset);
+    if (fallback && (fallback.rows.length > 0 || !rpcPage)) {
+      return fallback;
+    }
+
+    return rpcPage ?? { total: 0, rows: [] };
+  };
 
   useEffect(() => {
     const id = ++reqId.current;
     const timer = setTimeout(async () => {
       try {
-        const { data } = await fetchPage(0);
+        const pg = await fetchPage(0);
         if (id !== reqId.current) return;
-        const pg = (data as Page) ?? { total: 0, rows: [] };
-        setBooks(pg.rows); setTotal(pg.total);
+        setBooks(pg.rows);
+        setTotal(pg.total);
       } catch {
         if (id === reqId.current) setBooks((prev) => prev ?? []);
       }
@@ -60,8 +128,8 @@ export default function Catalogue() {
     const id = reqId.current;
     setMore(true);
     try {
-      const { data } = await fetchPage(books.length);
-      if (id === reqId.current && data) setBooks((b) => [...(b ?? []), ...(data as Page).rows]);
+      const pg = await fetchPage(books.length);
+      if (id === reqId.current) setBooks((b) => [...(b ?? []), ...pg.rows]);
     } catch {
       // Preserve loaded books on transient network error
     } finally {
