@@ -221,12 +221,6 @@ export default function AboutPage() {
               <span aria-hidden>{arrow}</span>
               <span>{t("aboutBrowseCta")}</span>
             </Link>
-            <Link
-              href="/donate/"
-              className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-green-800 px-5 py-2.5 text-sm font-semibold text-green-800 transition-colors hover:bg-gold-soft/45"
-            >
-              <span>{t("donateAboutCta")}</span>
-            </Link>
           </div>
         </section>
       </div>

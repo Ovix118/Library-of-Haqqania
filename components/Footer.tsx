@@ -33,9 +33,6 @@ export default function Footer() {
             <Link href="/about/" className="hover:underline underline-offset-4">
               {t("aboutNav")}
             </Link>
-            <Link href="/donate/" className="hover:underline underline-offset-4">
-              {t("donateNav")}
-            </Link>
             {isHome && (
               <button
                 type="button"

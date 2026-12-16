@@ -1,5 +1,5 @@
 "use client";
-import { ReactNode, useCallback, useEffect, useState } from "react";
+import { ReactNode, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
@@ -7,12 +7,10 @@ import { supabase } from "@/lib/supabase";
 import { useI18n } from "@/lib/i18n";
 
 export default function AdminGate({ children }: { children: ReactNode }) {
-  const { t, numLocale } = useI18n();
+  const { t } = useI18n();
   const pathname = usePathname();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
-  const [pendingCount, setPendingCount] = useState<number>(0);
-  const [issuedCount, setIssuedCount] = useState<number>(0);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState("");
@@ -88,48 +86,6 @@ export default function AdminGate({ children }: { children: ReactNode }) {
     } catch {}
     await supabase.auth.signOut().catch(() => {});
   };
-
-  const loadPendingCount = useCallback(async () => {
-    try {
-      const { count, error } = await supabase
-        .from("book_donations")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "pending");
-      if (!error && typeof count === "number") {
-        setPendingCount(count);
-      }
-    } catch {}
-  }, []);
-
-  const loadIssuedCount = useCallback(async () => {
-    try {
-      const { count, error } = await supabase
-        .from("book_issues")
-        .select("id", { count: "exact", head: true })
-        .eq("status", "issued");
-      if (!error && typeof count === "number") {
-        setIssuedCount(count);
-      }
-    } catch {}
-  }, []);
-
-  useEffect(() => {
-    if (!isAdmin) return;
-    loadPendingCount();
-    loadIssuedCount();
-    const onRefreshDonations = () => {
-      loadPendingCount();
-    };
-    const onRefreshIssues = () => {
-      loadIssuedCount();
-    };
-    window.addEventListener("donations-updated", onRefreshDonations);
-    window.addEventListener("issues-updated", onRefreshIssues);
-    return () => {
-      window.removeEventListener("donations-updated", onRefreshDonations);
-      window.removeEventListener("issues-updated", onRefreshIssues);
-    };
-  }, [isAdmin, loadPendingCount, loadIssuedCount]);
 
   if (session === undefined) return <p className="py-20 text-center text-muted">{t("loading")}</p>;
 
@@ -207,13 +163,11 @@ export default function AdminGate({ children }: { children: ReactNode }) {
     pathname === "/admin/" ||
     pathname?.startsWith("/admin/edit") ||
     pathname?.startsWith("/admin/import");
-  const isIssues = pathname?.startsWith("/admin/issues");
   const isQrLabels = pathname?.startsWith("/admin/qr-labels");
   const isStats = pathname?.startsWith("/admin/stats");
-  const isDonations = pathname?.startsWith("/admin/donations");
   const isTimings = pathname?.startsWith("/admin/timings");
   const isHistory = pathname?.startsWith("/admin/history");
-  const isSettingsAndLogs = Boolean(isStats || isDonations || isTimings || isHistory);
+  const isSettingsAndLogs = Boolean(isStats || isTimings || isHistory);
 
   const primaryTabCls = (active: boolean) =>
     `inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-2 text-xs font-semibold transition sm:text-sm ${
@@ -232,7 +186,7 @@ export default function AdminGate({ children }: { children: ReactNode }) {
   return (
     <div className="pt-5 print:pt-0">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5 border-b border-line pb-3 print:hidden">
-        {/* 4 Primary Executive Tabs in one neat non-wrapping row */}
+        {/* Primary Executive Tabs in one neat non-wrapping row */}
         <nav
           aria-label={t("admin")}
           className="chips flex max-w-full flex-nowrap items-center gap-1 overflow-x-auto py-0.5"
@@ -241,34 +195,12 @@ export default function AdminGate({ children }: { children: ReactNode }) {
             {t("adminTabBooks")}
           </Link>
 
-          <Link href="/admin/issues/" className={primaryTabCls(Boolean(isIssues))}>
-            <span>{t("adminTabIssues")}</span>
-            {issuedCount > 0 && (
-              <span
-                className={`latin inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none tabular-nums ${
-                  isIssues ? "bg-gold text-green-900" : "bg-green-800 text-white"
-                }`}
-              >
-                {issuedCount.toLocaleString(numLocale)}
-              </span>
-            )}
-          </Link>
-
           <Link href="/admin/qr-labels/" className={primaryTabCls(Boolean(isQrLabels))}>
             {t("adminTabQr")}
           </Link>
 
           <Link href="/admin/stats/" className={primaryTabCls(isSettingsAndLogs)}>
             <span>{t("adminTabSettings")}</span>
-            {pendingCount > 0 && (
-              <span
-                className={`latin inline-flex min-w-5 items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none tabular-nums ${
-                  isSettingsAndLogs ? "bg-gold text-green-900" : "bg-gold text-green-900"
-                }`}
-              >
-                {pendingCount.toLocaleString(numLocale)}
-              </span>
-            )}
           </Link>
         </nav>
 
@@ -330,14 +262,6 @@ export default function AdminGate({ children }: { children: ReactNode }) {
         <div className="mb-5 flex flex-wrap items-center gap-1 rounded-xl border border-line bg-paper/80 p-1 print:hidden">
           <Link href="/admin/stats/" className={subTabCls(Boolean(isStats))}>
             {t("adminStatsTab")}
-          </Link>
-          <Link href="/admin/donations/" className={subTabCls(Boolean(isDonations))}>
-            <span>{t("donationsTab")}</span>
-            {pendingCount > 0 && (
-              <span className="latin inline-flex min-w-4.5 items-center justify-center rounded-full bg-gold px-1.5 py-0.5 text-[10px] font-bold leading-none text-green-900 tabular-nums">
-                {pendingCount.toLocaleString(numLocale)}
-              </span>
-            )}
           </Link>
           <Link href="/admin/timings/" className={subTabCls(Boolean(isTimings))}>
             {t("timingsTab")}

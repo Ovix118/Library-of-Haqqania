@@ -8,7 +8,6 @@ export default function Header() {
   const { t, lang } = useI18n();
   const pathname = usePathname();
   const isAbout = pathname?.startsWith("/about");
-  const isDonate = pathname?.startsWith("/donate");
   return (
     <header className="pattern text-white print:hidden">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3">
@@ -30,13 +29,6 @@ export default function Header() {
             className={`whitespace-nowrap px-1.5 py-1.5 text-xs sm:px-2 sm:text-sm transition-colors ${isAbout ? "text-gold-soft underline decoration-gold underline-offset-4" : "text-white/90 hover:text-gold-soft hover:underline underline-offset-4"}`}
           >
             {t("aboutNav")}
-          </Link>
-          <Link
-            href="/donate/"
-            aria-current={isDonate ? "page" : undefined}
-            className={`whitespace-nowrap px-1.5 py-1.5 text-xs sm:px-2 sm:text-sm transition-colors ${isDonate ? "text-gold-soft underline decoration-gold underline-offset-4" : "text-white/90 hover:text-gold-soft hover:underline underline-offset-4"}`}
-          >
-            {t("donateNav")}
           </Link>
           <Link href="/admin/" className="whitespace-nowrap rounded-full border border-white/25 px-2.5 py-1.5 text-xs hover:bg-white/10">{t("admin")}</Link>
           <LanguageMenu />
