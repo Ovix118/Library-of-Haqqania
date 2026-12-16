@@ -6,6 +6,8 @@ import AdminGate from "@/components/AdminGate";
 import { Key, useI18n } from "@/lib/i18n";
 import {
   BookDonation,
+  deleteBookDonation,
+  dispatchDonationsChanged,
   DONATION_STATUSES,
   DonationStatus,
   fetchBookDonations,
@@ -38,6 +40,7 @@ function DonationsManager() {
   const [filter, setFilter] = useState<FilterStatus>("all");
   const [q, setQ] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirmDelId, setConfirmDelId] = useState<string | null>(null);
   const [err, setErr] = useState("");
   const [toast, setToast] = useState("");
 
@@ -55,6 +58,12 @@ function DonationsManager() {
   useEffect(() => {
     load();
   }, [load]);
+
+  useEffect(() => {
+    if (rows !== null) {
+      dispatchDonationsChanged(rows.filter((r) => r.status === "pending").length);
+    }
+  }, [rows]);
 
   const counts = useMemo(() => {
     const c: Record<FilterStatus, number> = {
@@ -104,6 +113,21 @@ function DonationsManager() {
       (prev ?? []).map((r) => (r.id === id ? { ...r, status: nextStatus } : r))
     );
     setToast(t("donationsUpdated"));
+  };
+
+  const handleDelete = async (id: string) => {
+    setBusyId(id);
+    setErr("");
+    setToast("");
+    const { error } = await deleteBookDonation(id);
+    setBusyId(null);
+    if (error) {
+      setErr(`${t("donationDeleteErr")} (${error})`);
+      return;
+    }
+    setRows((prev) => (prev ?? []).filter((r) => r.id !== id));
+    setConfirmDelId((prev) => (prev === id ? null : prev));
+    setToast(t("donationDeleted"));
   };
 
   const fmtDate = (iso: string) => {
@@ -337,12 +361,47 @@ function DonationsManager() {
                       ))}
                     </div>
 
-                    <Link
-                      href={buildAddUrl(d)}
-                      className="inline-flex items-center justify-center rounded-lg border border-[#134E3A]/35 bg-gold-soft/40 px-3 py-1.5 text-xs font-semibold text-[#134E3A] transition hover:bg-gold-soft"
-                    >
-                      + {t("donationsAddToCatalogue")}
-                    </Link>
+                    <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                      <Link
+                        href={buildAddUrl(d)}
+                        className="inline-flex items-center justify-center rounded-lg border border-[#134E3A]/35 bg-gold-soft/40 px-3 py-1.5 text-xs font-semibold text-[#134E3A] transition hover:bg-gold-soft"
+                      >
+                        + {t("donationsAddToCatalogue")}
+                      </Link>
+
+                      {confirmDelId === d.id ? (
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="text-[11px] font-medium text-no">
+                            {t("donationDeleteConfirm")}
+                          </span>
+                          <button
+                            type="button"
+                            disabled={busyId === d.id}
+                            onClick={() => handleDelete(d.id)}
+                            className="rounded-lg bg-no px-2.5 py-1.5 text-xs font-semibold text-white transition hover:opacity-90 disabled:opacity-50"
+                          >
+                            {busyId === d.id ? t("donationDeleting") : t("del")}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busyId === d.id}
+                            onClick={() => setConfirmDelId(null)}
+                            className="rounded-lg border border-line bg-paper px-2.5 py-1.5 text-xs font-medium text-ink transition hover:bg-gold-soft/30 disabled:opacity-50"
+                          >
+                            {t("cancel")}
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={busyId === d.id}
+                          onClick={() => setConfirmDelId(d.id)}
+                          className="inline-flex items-center justify-center rounded-lg border border-no/30 bg-no-soft/50 px-3 py-1.5 text-xs font-semibold text-no transition hover:bg-no-soft disabled:opacity-50"
+                        >
+                          {t("del")}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </li>

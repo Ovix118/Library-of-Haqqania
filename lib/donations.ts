@@ -190,3 +190,48 @@ export async function updateBookDonationStatus(
     return { error: String((err as Error)?.message ?? err) };
   }
 }
+
+export const DONATIONS_CHANGED_EVENT = "haqqania:donations-changed";
+
+export function dispatchDonationsChanged(pendingCount?: number): void {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(
+    new CustomEvent<{ pendingCount?: number }>(DONATIONS_CHANGED_EVENT, {
+      detail: { pendingCount },
+    })
+  );
+}
+
+export async function fetchPendingDonationsCount(): Promise<number> {
+  try {
+    const { count, error } = await supabase
+      .from("book_donations")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "pending");
+
+    if (error || typeof count !== "number") return 0;
+    return count;
+  } catch {
+    return 0;
+  }
+}
+
+export async function deleteBookDonation(
+  id: string
+): Promise<{ error: string | null }> {
+  const cleanId = typeof id === "string" ? id.trim() : "";
+  if (!cleanId) {
+    return { error: "Invalid donation ID" };
+  }
+  try {
+    const { error } = await supabase
+      .from("book_donations")
+      .delete()
+      .eq("id", cleanId);
+
+    if (error) return { error: error.message };
+    return { error: null };
+  } catch (err) {
+    return { error: String((err as Error)?.message ?? err) };
+  }
+}

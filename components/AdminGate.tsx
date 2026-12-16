@@ -4,13 +4,15 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/lib/supabase";
+import { DONATIONS_CHANGED_EVENT, fetchPendingDonationsCount } from "@/lib/donations";
 import { useI18n } from "@/lib/i18n";
 
 export default function AdminGate({ children }: { children: ReactNode }) {
-  const { t } = useI18n();
+  const { t, numLocale } = useI18n();
   const pathname = usePathname();
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [isAdmin, setIsAdmin] = useState<boolean | null>(null);
+  const [pendingDonations, setPendingDonations] = useState(0);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [err, setErr] = useState("");
@@ -79,6 +81,59 @@ export default function AdminGate({ children }: { children: ReactNode }) {
       active = false;
     };
   }, [session]);
+
+  useEffect(() => {
+    if (!isAdmin) {
+      setPendingDonations(0);
+      return;
+    }
+
+    let active = true;
+    const refreshCount = async () => {
+      const count = await fetchPendingDonationsCount();
+      if (active) setPendingDonations(count);
+    };
+
+    void refreshCount();
+
+    const onDonationsChanged = (event: Event) => {
+      const custom = event as CustomEvent<{ pendingCount?: number }>;
+      if (typeof custom.detail?.pendingCount === "number") {
+        setPendingDonations(custom.detail.pendingCount);
+      } else {
+        void refreshCount();
+      }
+    };
+
+    const onFocusOrVisible = () => {
+      if (document.visibilityState === "visible") {
+        void refreshCount();
+      }
+    };
+
+    window.addEventListener(DONATIONS_CHANGED_EVENT, onDonationsChanged);
+    window.addEventListener("focus", refreshCount);
+    document.addEventListener("visibilitychange", onFocusOrVisible);
+
+    const channel = supabase
+      .channel("admin-pending-donations")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "book_donations" },
+        () => {
+          void refreshCount();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      active = false;
+      window.removeEventListener(DONATIONS_CHANGED_EVENT, onDonationsChanged);
+      window.removeEventListener("focus", refreshCount);
+      document.removeEventListener("visibilitychange", onFocusOrVisible);
+      void supabase.removeChannel(channel);
+    };
+  }, [isAdmin, pathname]);
 
   const handleSignOut = async () => {
     try {
@@ -163,6 +218,7 @@ export default function AdminGate({ children }: { children: ReactNode }) {
     pathname === "/admin/" ||
     pathname?.startsWith("/admin/edit") ||
     pathname?.startsWith("/admin/import");
+  const isIssues = pathname?.startsWith("/admin/issues");
   const isDonations = pathname?.startsWith("/admin/donations");
   const isQrLabels = pathname?.startsWith("/admin/qr-labels");
   const isStats = pathname?.startsWith("/admin/stats");
@@ -196,8 +252,24 @@ export default function AdminGate({ children }: { children: ReactNode }) {
             {t("adminTabBooks")}
           </Link>
 
+          <Link href="/admin/issues/" className={primaryTabCls(Boolean(isIssues))}>
+            {t("adminTabIssues")}
+          </Link>
+
           <Link href="/admin/donations/" className={primaryTabCls(Boolean(isDonations))}>
-            {t("adminTabDonations")}
+            <span>{t("adminTabDonations")}</span>
+            {pendingDonations > 0 && (
+              <span
+                aria-label={t("donationStatusPending")}
+                className={`latin inline-flex min-w-[1.25rem] items-center justify-center rounded-full px-1.5 py-0.5 text-[11px] font-bold leading-none tabular-nums ${
+                  isDonations
+                    ? "bg-gold-soft text-green-900"
+                    : "bg-no text-white"
+                }`}
+              >
+                {pendingDonations.toLocaleString(numLocale)}
+              </span>
+            )}
           </Link>
 
           <Link href="/admin/qr-labels/" className={primaryTabCls(Boolean(isQrLabels))}>

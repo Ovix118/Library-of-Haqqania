@@ -999,6 +999,256 @@ const dict = {
     ar: "تاريخ الإرسال",
     en: "Submitted",
   },
+  donationDeleteConfirm: {
+    ur: "کیا آپ واقعی یہ ہدیہ درخواست حذف کرنا چاہتے ہیں؟",
+    ar: "هل تريد حذف طلب الإهداء هذا نهائياً؟",
+    en: "Delete this donation record?",
+  },
+  donationDeleted: {
+    ur: "ہدیہ درخواست حذف ہو گئی",
+    ar: "تم حذف طلب الإهداء",
+    en: "Donation record deleted",
+  },
+  donationDeleting: {
+    ur: "حذف ہو رہا ہے…",
+    ar: "جارٍ الحذف…",
+    en: "Deleting…",
+  },
+  donationDeleteErr: {
+    ur: "ہدیہ درخواست حذف کرنے میں مسئلہ پیش آیا۔",
+    ar: "تعذر حذف طلب الإهداء.",
+    en: "Could not delete donation record.",
+  },
+  adminTabIssues: {
+    ur: "اجرائے کتب",
+    ar: "إعارة الكتب",
+    en: "Issued Books",
+  },
+  issuesTitle: {
+    ur: "اجرائے کتب اور واپسی",
+    ar: "إعارة الكتب وإرجاعها",
+    en: "Issued Books & Circulation",
+  },
+  issuesSubtitle: {
+    ur: "طلبہ، اساتذہ اور دیگر قارئین کو کتابیں جاری کریں اور واپسی کا ریکارڈ محفوظ رکھیں۔",
+    ar: "إعارة الكتب للطلاب والأساتذة وغيرهم ومتابعة إرجاعها وتحديث النسخ تلقائياً.",
+    en: "Issue books to students, teachers, and other readers and track returns with automatic copy syncing.",
+  },
+  issuesStatIssued: {
+    ur: "جاری شدہ",
+    ar: "مُعارة حالياً",
+    en: "Currently Issued",
+  },
+  issuesStatOverdue: {
+    ur: "تاخیر شدہ",
+    ar: "متأخرة",
+    en: "Overdue",
+  },
+  issuesStatReturned: {
+    ur: "واپس شدہ",
+    ar: "مُرجعة",
+    en: "Returned",
+  },
+  issuesFilterAll: {
+    ur: "تمام",
+    ar: "الكل",
+    en: "All",
+  },
+  issueBookHeading: {
+    ur: "کتاب جاری کریں",
+    ar: "إعارة كتاب",
+    en: "Issue a Book",
+  },
+  issueSelectBook: {
+    ur: "کتاب منتخب کریں",
+    ar: "اختر الكتاب",
+    en: "Select Book",
+  },
+  issueBookSearchPh: {
+    ur: "کتاب کا نام، مصنف، نمبر شمار یا الماری تلاش کریں…",
+    ar: "ابحث باسم الكتاب أو المؤلف أو الرقم التسلسلي أو الرف…",
+    en: "Search by book title, author, serial no., or rack…",
+  },
+  issueNoBooksAvail: {
+    ur: "کوئی دستیاب کتاب نہیں ملی",
+    ar: "لم يتم العثور على كتب متوفرة",
+    en: "No available books found",
+  },
+  issueChangeBook: {
+    ur: "تبدیل کریں",
+    ar: "تغيير",
+    en: "Change",
+  },
+  issueCopiesLeft: {
+    ur: "دستیاب نسخے",
+    ar: "النسخ المتوفرة",
+    en: "Available",
+  },
+  issueBorrowerType: {
+    ur: "قاری کی قسم",
+    ar: "فئة المستعير",
+    en: "Borrower Type",
+  },
+  issueRoleStudent: {
+    ur: "طالب علم",
+    ar: "طالب",
+    en: "Student",
+  },
+  issueRoleTeacher: {
+    ur: "استاد",
+    ar: "أستاذ",
+    en: "Teacher",
+  },
+  issueRoleCustom: {
+    ur: "دیگر / اپنی مرضی",
+    ar: "أخرى / مخصص",
+    en: "Other / Custom",
+  },
+  issueCustomRoleLabel: {
+    ur: "قاری کا کردار / درجہ لکھیں",
+    ar: "أدخل صفة المستعير",
+    en: "Custom Borrower Role",
+  },
+  issueCustomRolePh: {
+    ur: "مثلاً: مہمان، ملازم، محقق",
+    ar: "مثال: ضيف، موظف، باحث",
+    en: "e.g. Guest, Staff, Researcher",
+  },
+  issueBorrowerNameStudent: {
+    ur: "طالب علم کا نام",
+    ar: "اسم الطالب",
+    en: "Student Name",
+  },
+  issueBorrowerNameTeacher: {
+    ur: "استاد کا نام",
+    ar: "اسم الأستاذ",
+    en: "Teacher Name",
+  },
+  issueBorrowerNameCustom: {
+    ur: "نام",
+    ar: "الاسم",
+    en: "Borrower Name",
+  },
+  issueBorrowerDeptStudent: {
+    ur: "درجہ",
+    ar: "الصف / المرحلة",
+    en: "Class / Grade",
+  },
+  issueBorrowerDeptTeacher: {
+    ur: "شعبہ / عہدہ",
+    ar: "القسم / المنصب",
+    en: "Department / Title",
+  },
+  issueBorrowerDeptCustom: {
+    ur: "تفصیل / شناخت",
+    ar: "التفاصيل / التعريف",
+    en: "Details / ID",
+  },
+  issueBorrowerPhone: {
+    ur: "فون / واٹس ایپ (اختیاری)",
+    ar: "رقم الهاتف / واتساب (اختياري)",
+    en: "Phone / WhatsApp (optional)",
+  },
+  issueDateLabel: {
+    ur: "تاریخِ اجرا",
+    ar: "تاريخ الإعارة",
+    en: "Issue Date",
+  },
+  dueDateLabel: {
+    ur: "واپسی کی تاریخ",
+    ar: "تاريخ الإرجاع المتوقع",
+    en: "Due Date",
+  },
+  returnedDateLabel: {
+    ur: "واپس ہونے کی تاریخ",
+    ar: "تاريخ الإرجاع الفعلي",
+    en: "Returned Date",
+  },
+  issueSubmitBtn: {
+    ur: "کتاب جاری کریں",
+    ar: "إعارة الكتاب",
+    en: "Issue Book",
+  },
+  issueSubmitting: {
+    ur: "جاری ہو رہا ہے…",
+    ar: "جارٍ التسجيل…",
+    en: "Issuing…",
+  },
+  issueSuccessToast: {
+    ur: "کتاب کامیابی سے جاری کر دی گئی",
+    ar: "تمت إعارة الكتاب بنجاح",
+    en: "Book issued successfully",
+  },
+  issueReturnBtn: {
+    ur: "واپسی درج کریں",
+    ar: "تسجيل الإرجاع",
+    en: "Mark Returned",
+  },
+  issueReturning: {
+    ur: "درج ہو رہا ہے…",
+    ar: "جارٍ التسجيل…",
+    en: "Returning…",
+  },
+  issueReturnSuccessToast: {
+    ur: "کتاب کی واپسی درج ہو گئی اور دستیاب نسخوں میں اضافہ کر دیا گیا",
+    ar: "تم تسجيل إرجاع الكتاب وتحديث عدد النسخ المتوفرة",
+    en: "Book marked as returned and available copies updated",
+  },
+  issueLedgerHeading: {
+    ur: "جاری شدہ اور واپس شدہ کتب کا ریکارڈ",
+    ar: "سجل الكتب المعارة والمرجعة",
+    en: "Active & Past Issues Ledger",
+  },
+  issueLedgerSearchPh: {
+    ur: "قاری کا نام، فون یا کتاب کا نام تلاش کریں…",
+    ar: "ابحث باسم المستعير أو الهاتف أو عنوان الكتاب…",
+    en: "Search by borrower name, phone, or book title…",
+  },
+  issueLedgerEmpty: {
+    ur: "اس زمرے میں کوئی ریکارڈ موجود نہیں ہے۔",
+    ar: "لا توجد سجلات إعارة في هذه القائمة.",
+    en: "No borrowing records found.",
+  },
+  issueErrRequired: {
+    ur: "براہ کرم کتاب، قاری کا نام اور مطلوبہ تاریخیں درج کریں۔",
+    ar: "يرجى اختيار الكتاب وإدخال اسم المستعير والتواريخ المطلوبة.",
+    en: "Please select a book, enter the borrower name, and provide valid dates.",
+  },
+  issueErrCustomRole: {
+    ur: "براہ کرم قاری کا کردار یا قسم درج کریں۔",
+    ar: "يرجى إدخال صفة المستعير المخصصة.",
+    en: "Please enter the custom borrower role.",
+  },
+  issueErrNoCopies: {
+    ur: "اس کتاب کے دستیاب نسخے ختم ہو چکے ہیں۔",
+    ar: "لا توجد نسخ متوفرة حالياً من هذا الكتاب.",
+    en: "No available copies left for this book.",
+  },
+  issueColBook: {
+    ur: "کتاب",
+    ar: "الكتاب",
+    en: "Book",
+  },
+  issueColBorrower: {
+    ur: "قاری",
+    ar: "المستعير",
+    en: "Borrower",
+  },
+  issueColDates: {
+    ur: "تواریخ",
+    ar: "التواريخ",
+    en: "Dates",
+  },
+  issueColStatus: {
+    ur: "کیفیت",
+    ar: "الحالة",
+    en: "Status",
+  },
+  issueColAction: {
+    ur: "عمل",
+    ar: "الإجراء",
+    en: "Action",
+  },
 } as const;
 
 export type Key = keyof typeof dict;
