@@ -15,7 +15,7 @@
   --color-ok-soft: #e1f2e8;
   --color-no: #a33a2c;
   --color-no-soft: #f7e3df;
-  --font-nastaliq: var(--font-nastaliq-v), "Noto Nastaliq Urdu", serif;
+  --font-nastaliq: var(--font-nastaliq-v), "Jameel Noori Nastaleeq", "Noto Nastaliq Urdu", serif;
   --font-naskh: var(--font-naskh-v), "Noto Naskh Arabic", serif;
   --font-arabic: var(--font-arabic-v), "IBM Plex Sans Arabic", "Noto Naskh Arabic", sans-serif;
   --font-latin: var(--font-latin-v), system-ui, sans-serif;
@@ -33,9 +33,12 @@ html[lang="ar"] body {
   font-size: 16.5px;
   line-height: 1.75;
 }
-html[lang="en"] body { font-family: var(--font-latin), var(--font-naskh); }
+html[lang="en"] body {
+  font-family: var(--font-latin), var(--font-naskh);
+  line-height: 1.5;
+}
 
-.nastaliq { font-family: var(--font-nastaliq); line-height: 2.1; }
+.nastaliq { font-family: var(--font-nastaliq); line-height: 1.9; }
 html[lang="ar"] .nastaliq { font-family: var(--font-arabic), var(--font-naskh), sans-serif; line-height: 1.55; }
 html[lang="en"] .nastaliq { font-family: var(--font-latin); line-height: 1.4; }
 .naskh { font-family: var(--font-naskh); }

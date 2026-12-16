@@ -814,6 +814,196 @@ const dict = {
     ar: "لم يتم تسجيل أي زيارات بعد",
     en: "No visitor sessions recorded yet",
   },
+  donateNav: {
+    ur: "کتاب ہدیہ کریں",
+    ar: "إهداء كتاب",
+    en: "Donate a Book",
+  },
+  donateTitle: {
+    ur: "کتاب ہدیہ / وقف کریں",
+    ar: "إهداء أو وقف كتاب",
+    en: "Donate / Waqf a Book",
+  },
+  donateSubtitle: {
+    ur: "کتب خانہ دار العلوم حقانیہ کے علمی ذخیرے میں کتابیں ہدیہ یا وقف کر کے صدقہ جاریہ میں حصہ لیں۔",
+    ar: "ساهم في الصدقة الجارية بإهداء أو وقف الكتب إلى رصيد مكتبة دار العلوم حقانية.",
+    en: "Contribute to the Darul Uloom Haqqania Central Library collection by donating or making Waqf of books.",
+  },
+  donorDetailsHeading: {
+    ur: "ہدیہ کنندہ کی تفصیلات",
+    ar: "بيانات المتبرع / الواقف",
+    en: "Donor Details",
+  },
+  donateBookDetailsHeading: {
+    ur: "کتاب کی تفصیلات",
+    ar: "بيانات الكتاب",
+    en: "Book Details",
+  },
+  donorName: {
+    ur: "نام",
+    ar: "الاسم الكامل",
+    en: "Donor Name",
+  },
+  donorNamePh: {
+    ur: "اپنا پورا نام درج کریں",
+    ar: "اكتب اسمك الكامل",
+    en: "Enter your full name",
+  },
+  donorPhone: {
+    ur: "فون / واٹس ایپ نمبر",
+    ar: "رقم الهاتف / واتساب",
+    en: "Phone / WhatsApp",
+  },
+  donorPhonePh: {
+    ur: "+92 300 0000000",
+    ar: "+92 300 0000000",
+    en: "+92 300 0000000",
+  },
+  donorEmail: {
+    ur: "ای میل (اختیاری)",
+    ar: "البريد الإلكتروني (اختياري)",
+    en: "Email (optional)",
+  },
+  donorCityAddress: {
+    ur: "شہر / پتہ",
+    ar: "المدينة / العنوان",
+    en: "City / Address",
+  },
+  donorCityAddressPh: {
+    ur: "شہر، ضلع یا مکمل پتہ",
+    ar: "المدينة أو العنوان الكامل",
+    en: "City, district, or full address",
+  },
+  publicationYear: {
+    ur: "سن اشاعت",
+    ar: "سنة النشر",
+    en: "Publication Year",
+  },
+  donateCopies: {
+    ur: "نسخوں کی تعداد",
+    ar: "عدد النسخ",
+    en: "Copies",
+  },
+  donateNotesPh: {
+    ur: "کتاب کی حالت، جلد یا دیگر تفصیلات (اختیاری)",
+    ar: "حالة الكتاب أو أي ملاحظات إضافية (اختياري)",
+    en: "Book condition or any additional notes (optional)",
+  },
+  donateSubmit: {
+    ur: "ہدیہ کی درخواست جمع کریں",
+    ar: "إرسال طلب الإهداء",
+    en: "Submit Book Donation",
+  },
+  donateSubmitting: {
+    ur: "جمع ہو رہا ہے…",
+    ar: "جارٍ الإرسال…",
+    en: "Submitting…",
+  },
+  donateSuccessTitle: {
+    ur: "جزاکم اللہ خیراً! آپ کی درخواست موصول ہو گئی ہے",
+    ar: "جزاكم الله خيراً! تم استلام طلب الإهداء بنجاح",
+    en: "Jazakumullahu Khairan! Your donation has been received",
+  },
+  donateSuccessDesc: {
+    ur: "کتب خانے کی انتظامیہ آپ کی ہدیہ کردہ کتاب کا جائزہ لے کر جلد رابطہ کرے گی۔",
+    ar: "ستراجع إدارة المكتبة طلبكم وتتواصل معكم قريباً إن شاء الله.",
+    en: "The library administration will review your submission and get in touch soon.",
+  },
+  donateAnother: {
+    ur: "ایک اور کتاب ہدیہ کریں",
+    ar: "إهداء كتاب آخر",
+    en: "Donate Another Book",
+  },
+  donateErrRequired: {
+    ur: "براہ کرم نام، فون نمبر اور کتاب کا نام ضرور درج کریں۔",
+    ar: "يرجى إدخال الاسم ورقم الهاتف وعنوان الكتاب.",
+    en: "Please enter your name, phone number, and the book title.",
+  },
+  donateErrEmail: {
+    ur: "براہ کرم درست ای میل پتہ درج کریں۔",
+    ar: "يرجى إدخال بريد إلكتروني صحيح.",
+    en: "Please enter a valid email address.",
+  },
+  donateErrCopies: {
+    ur: "نسخوں کی تعداد کم از کم 1 (مکمل عدد) ہونی چاہیے۔",
+    ar: "يجب أن يكون عدد النسخ عدداً صحيحاً لا يقل عن 1.",
+    en: "Copies must be a whole number of at least 1.",
+  },
+  donateErrFailed: {
+    ur: "درخواست جمع کرنے میں مسئلہ پیش آیا۔ براہ کرم دوبارہ کوشش کریں۔",
+    ar: "تعذر إرسال الطلب حالياً. يرجى المحاولة مرة أخرى.",
+    en: "Could not submit your donation. Please try again.",
+  },
+  adminTabDonations: {
+    ur: "ہدیہ کتب",
+    ar: "تبرعات الكتب",
+    en: "Donations",
+  },
+  donationsAdminTitle: {
+    ur: "ہدیہ / وقف شدہ کتابیں",
+    ar: "طلبات إهداء ووقف الكتب",
+    en: "Book Donations & Waqf",
+  },
+  donationsAdminDesc: {
+    ur: "ہدیہ یا وقف کی گئی کتابوں کی درخواستیں دیکھیں اور ان کی کیفیت اپ ڈیٹ کریں۔",
+    ar: "مراجعة طلبات إهداء ووقف الكتب الواردة وتحديث حالتها.",
+    en: "Review submitted book donations and update their review status.",
+  },
+  donationsFilterAll: {
+    ur: "تمام",
+    ar: "الكل",
+    en: "All",
+  },
+  donationStatusPending: {
+    ur: "زیرِ غور",
+    ar: "قيد الانتظار",
+    en: "Pending",
+  },
+  donationStatusReceived: {
+    ur: "موصول ہو گئی",
+    ar: "تم الاستلام",
+    en: "Received",
+  },
+  donationStatusApproved: {
+    ur: "منظور شدہ",
+    ar: "مقبول",
+    en: "Approved",
+  },
+  donationStatusRejected: {
+    ur: "مسترد",
+    ar: "مرفوض",
+    en: "Rejected",
+  },
+  donationStatusLabel: {
+    ur: "کیفیت",
+    ar: "الحالة",
+    en: "Status",
+  },
+  donationsEmpty: {
+    ur: "اس وقت کوئی ہدیہ درخواست موجود نہیں ہے۔",
+    ar: "لا توجد طلبات إهداء حالياً.",
+    en: "No donation submissions found.",
+  },
+  donationsSearchPh: {
+    ur: "کتاب، ہدیہ کنندہ، فون یا شہر تلاش کریں…",
+    ar: "ابحث بعنوان الكتاب أو اسم المتبرع أو الهاتف…",
+    en: "Search by book, donor, phone, or city…",
+  },
+  donationsUpdated: {
+    ur: "کیفیت اپ ڈیٹ ہو گئی",
+    ar: "تم تحديث الحالة",
+    en: "Status updated",
+  },
+  donationsAddToCatalogue: {
+    ur: "کتب خانے میں شامل کریں",
+    ar: "إضافة إلى الفهرس",
+    en: "Add to Catalogue",
+  },
+  donationSubmittedOn: {
+    ur: "تاریخِ درخواست",
+    ar: "تاريخ الإرسال",
+    en: "Submitted",
+  },
 } as const;
 
 export type Key = keyof typeof dict;
