@@ -23,13 +23,93 @@ export default function Catalogue() {
 
   useEffect(() => {
     let active = true;
+
+    const toSafeCount = (val: unknown): number => {
+      const num = Number(val ?? 0);
+      return Number.isFinite(num) && num >= 0 ? num : 0;
+    };
+
+    const loadPaginatedBookStats = async (): Promise<Stats | null> => {
+      const BATCH_SIZE = 1000;
+      let offset = 0;
+      let titles = 0;
+      let copies = 0;
+      let available = 0;
+      const subjects: Record<string, number> = {};
+      const languageSet = new Set<string>();
+
+      while (active) {
+        const { data: rows, error: batchError } = await supabase
+          .from("books")
+          .select("copies_total,copies_available,subject,language")
+          .order("id", { ascending: true })
+          .range(offset, offset + BATCH_SIZE - 1);
+
+        if (batchError || !rows) return null;
+
+        for (const row of rows as Array<{
+          copies_total: number | null;
+          copies_available: number | null;
+          subject: string | null;
+          language: string | null;
+        }>) {
+          titles += 1;
+          copies += toSafeCount(row.copies_total);
+          available += toSafeCount(row.copies_available);
+
+          const subj = row.subject?.trim();
+          if (subj && subj.toLowerCase() !== "null") {
+            subjects[subj] = (subjects[subj] ?? 0) + 1;
+          }
+          const langVal = row.language?.trim();
+          if (langVal && langVal.toLowerCase() !== "null") {
+            languageSet.add(langVal);
+          }
+        }
+
+        if (rows.length < BATCH_SIZE) break;
+        offset += BATCH_SIZE;
+      }
+
+      return {
+        titles,
+        copies,
+        available,
+        subjects,
+        languages: [...languageSet],
+      };
+    };
+
     (async () => {
       try {
         const { data, error } = await supabase.rpc("library_stats");
-        if (active && !error && data) {
-          setStats(data as Stats);
+        const raw = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null | undefined;
+
+        if (!error && raw && typeof raw === "object") {
+          const titles = toSafeCount(raw.titles ?? raw.total_titles);
+          const copies = toSafeCount(raw.copies ?? raw.sum_copies_total ?? raw.total_copies);
+          const available = toSafeCount(raw.available ?? raw.sum_copies_available ?? raw.available_copies);
+          const subjects =
+            raw.subjects && typeof raw.subjects === "object" && !Array.isArray(raw.subjects)
+              ? (raw.subjects as Record<string, number>)
+              : {};
+          const languages = Array.isArray(raw.languages)
+            ? (raw.languages.filter((v): v is string => typeof v === "string"))
+            : [];
+
+          // If the RPC returned complete non-zero totals, use them directly; otherwise verify across all rows
+          if (titles > 0 && copies > 0 && available > 0) {
+            if (active) setStats({ titles, copies, available, subjects, languages });
+            return;
+          }
+        }
+
+        const directStats = await loadPaginatedBookStats();
+        if (active && directStats) {
+          setStats(directStats);
           return;
         }
+
         const { count } = await supabase.from("books").select("id", { count: "exact", head: true });
         if (active && typeof count === "number") {
           setStats((prev) => ({ ...prev, titles: count }));
@@ -38,6 +118,7 @@ export default function Catalogue() {
         // Keep zero-initialized stats gracefully if offline
       }
     })();
+
     return () => {
       active = false;
     };

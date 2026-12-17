@@ -187,6 +187,7 @@ const dict = {
   },
   footer: { ur: "آن لائن کتب خانہ", ar: "فهرس المكتبة الإلكتروني", en: "Online library catalogue" },
   aboutNav: { ur: "تعارف", ar: "نبذة عنا", en: "About" },
+  navMenu: { ur: "مینو", ar: "القائمة", en: "Menu" },
   aboutKicker: {
     ur: "اکوڑہ خٹک، خیبر پختونخوا · تاسیس 1947",
     ar: "أكورة ختك، خيبر بختونخوا · تأسست عام 1947م",
