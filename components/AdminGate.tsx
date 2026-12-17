@@ -15,8 +15,15 @@ export default function AdminGate({ children }: { children: ReactNode }) {
   const [pendingDonations, setPendingDonations] = useState(0);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      setShowPassword(false);
+    };
+  }, [pathname]);
 
   useEffect(() => {
     let active = true;
@@ -156,7 +163,11 @@ export default function AdminGate({ children }: { children: ReactNode }) {
               email: email.trim(),
               password,
             });
-            if (error) setErr(t("loginFail"));
+            if (error) {
+              setErr(t("loginFail"));
+            } else {
+              setShowPassword(false);
+            }
           } catch {
             setErr(t("loginFail"));
           } finally {
@@ -180,15 +191,58 @@ export default function AdminGate({ children }: { children: ReactNode }) {
         </label>
         <label className="mb-4 block text-sm">
           {t("password")}
-          <input
-            type="password"
-            required
-            dir="ltr"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded-lg border border-line bg-white px-3 py-2.5"
-            autoComplete="current-password"
-          />
+          <div dir="ltr" className="relative mt-1">
+            <input
+              type={showPassword ? "text" : "password"}
+              required
+              dir="ltr"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="w-full rounded-lg border border-line bg-white py-2.5 ps-3 pe-10"
+              autoComplete="current-password"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((prev) => !prev)}
+              aria-label={showPassword ? t("hidePassword") : t("showPassword")}
+              title={showPassword ? t("hidePassword") : t("showPassword")}
+              aria-pressed={showPassword}
+              className="absolute end-2 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted transition hover:bg-paper hover:text-green-900 focus:outline-none focus:ring-2 focus:ring-gold"
+            >
+              {showPassword ? (
+                <svg
+                  className="h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M3 3l18 18M10.58 10.58a2 2 0 102.83 2.83M9.88 5.09A9.77 9.77 0 0112 5c4.48 0 8.27 2.94 9.54 7a9.97 9.97 0 01-2.04 3.36M6.61 6.61A9.97 9.97 0 002.46 12c1.27 4.06 5.06 7 9.54 7a9.74 9.74 0 004.39-1.03"
+                  />
+                </svg>
+              ) : (
+                <svg
+                  className="h-4 w-4"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M2.46 12C3.73 7.94 7.52 5 12 5s8.27 2.94 9.54 7c-1.27 4.06-5.06 7-9.54 7s-8.27-2.94-9.54-7z"
+                  />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              )}
+            </button>
+          </div>
         </label>
         {err && <p className="mb-3 text-sm text-no">{err}</p>}
         <button

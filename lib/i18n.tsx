@@ -97,6 +97,8 @@ const dict = {
   logout: { ur: "باہر نکلیں", ar: "تسجيل الخروج", en: "Sign out" },
   email: { ur: "ای میل", ar: "البريد الإلكتروني", en: "Email" },
   password: { ur: "پاس ورڈ", ar: "كلمة المرور", en: "Password" },
+  showPassword: { ur: "پاس ورڈ دکھائیں", ar: "إظهار كلمة المرور", en: "Show password" },
+  hidePassword: { ur: "پاس ورڈ چھپائیں", ar: "إخفاء كلمة المرور", en: "Hide password" },
   loginFail: { ur: "ای میل یا پاس ورڈ درست نہیں", ar: "البريد الإلكتروني أو كلمة المرور غير صحيحة", en: "Wrong email or password" },
   notAdmin: { ur: "اس اکاؤنٹ کو ترمیم کی اجازت نہیں", ar: "لا يملك هذا الحساب صلاحية التعديل", en: "This account is not allowed to edit" },
   addBook: { ur: "نئی کتاب شامل کریں", ar: "إضافة كتاب جديد", en: "Add a book" },

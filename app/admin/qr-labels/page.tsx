@@ -10,7 +10,7 @@ type ColCount = 1 | 2 | 3;
 type RowCount = 3 | 4 | 5 | 6 | 7 | 8;
 
 type PrintableBook = {
-  id: string;
+  id: string | number;
   title: string;
   title_roman: string | null;
   author: string | null;
@@ -50,7 +50,7 @@ function QrLabelPrintStudio() {
   const [searchQuery, setSearchQuery] = useState("");
   const [cols, setCols] = useState<ColCount>(2);
   const [rows, setRows] = useState<RowCount>(7);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [pickerExpanded, setPickerExpanded] = useState(true);
 
   const n = (x: number) => x.toLocaleString(numLocale);
@@ -81,9 +81,7 @@ function QrLabelPrintStudio() {
         }
         if (active) {
           setBooks(all);
-          // Pre-select up to one full default 2x7 A4 sheet (or all if small catalog)
-          const initialCount = all.length <= 42 ? all.length : 14;
-          setSelectedIds(new Set(all.slice(0, initialCount).map((b) => b.id)));
+          setSelectedIds([]);
         }
       } catch (e) {
         if (active) {
@@ -128,36 +126,63 @@ function QrLabelPrintStudio() {
     });
   }, [books, rackFilter, searchQuery]);
 
-  // Selected books in display order for the printable sheet
+  const selectedIdSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+
+  const booksById = useMemo(() => {
+    const map = new Map<string, PrintableBook>();
+    for (const b of books ?? []) {
+      map.set(String(b.id), b);
+    }
+    return map;
+  }, [books]);
+
+  // Selected books mapped directly from selectedIds (active rack matches surfaced first)
   const selectedBooks = useMemo(() => {
-    if (!books || selectedIds.size === 0) return [];
-    return books.filter((b) => selectedIds.has(b.id));
-  }, [books, selectedIds]);
+    if (!books || selectedIds.length === 0) return [];
+    const list: PrintableBook[] = [];
+    for (const id of selectedIds) {
+      const book = booksById.get(id);
+      if (book) list.push(book);
+    }
+    if (!rackFilter) return list;
+    const matching: PrintableBook[] = [];
+    const others: PrintableBook[] = [];
+    for (const book of list) {
+      if ((book.shelf?.trim() ?? "") === rackFilter) matching.push(book);
+      else others.push(book);
+    }
+    return [...matching, ...others];
+  }, [books, booksById, selectedIds, rackFilter]);
 
   const allFilteredSelected = useMemo(() => {
     if (filteredBooks.length === 0) return false;
-    return filteredBooks.every((b) => selectedIds.has(b.id));
-  }, [filteredBooks, selectedIds]);
+    return filteredBooks.every((b) => selectedIdSet.has(String(b.id)));
+  }, [filteredBooks, selectedIdSet]);
 
-  const toggleBook = (id: string) => {
-    setSelectedIds((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  const toggleBook = (id: string | number) => {
+    const key = String(id);
+    setSelectedIds((prev) =>
+      prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]
+    );
   };
 
   const selectAllFiltered = () => {
     setSelectedIds((prev) => {
-      const next = new Set(prev);
-      for (const b of filteredBooks) next.add(b.id);
+      const seen = new Set(prev);
+      const next = [...prev];
+      for (const b of filteredBooks) {
+        const key = String(b.id);
+        if (!seen.has(key)) {
+          seen.add(key);
+          next.push(key);
+        }
+      }
       return next;
     });
   };
 
   const clearSelection = () => {
-    setSelectedIds(new Set());
+    setSelectedIds([]);
   };
 
   const clearFilters = () => {
@@ -417,7 +442,8 @@ function QrLabelPrintStudio() {
             ) : (
               <ul className="max-h-72 divide-y divide-line overflow-y-auto">
                 {filteredBooks.map((b) => {
-                  const checked = selectedIds.has(b.id);
+                  const bookKey = String(b.id);
+                  const checked = selectedIdSet.has(bookKey);
                   const meta = [
                     b.author,
                     b.shelf ? `${t("qrStickerRackPrefix")} ${b.shelf}` : null,
@@ -427,7 +453,7 @@ function QrLabelPrintStudio() {
                     .join(" · ");
 
                   return (
-                    <li key={b.id}>
+                    <li key={bookKey}>
                       <label
                         className={`flex cursor-pointer items-center gap-3 px-3.5 py-2.5 transition ${
                           checked ? "bg-ok-soft/35" : "hover:bg-paper/60"
@@ -436,7 +462,7 @@ function QrLabelPrintStudio() {
                         <input
                           type="checkbox"
                           checked={checked}
-                          onChange={() => toggleBook(b.id)}
+                          onChange={() => toggleBook(bookKey)}
                           className="h-4 w-4 shrink-0 rounded border-line accent-green-800"
                         />
                         <div className="min-w-0 flex-1">
@@ -493,7 +519,7 @@ function QrLabelPrintStudio() {
 
             return (
               <article
-                key={b.id}
+                key={String(b.id)}
                 className={`qr-sticker-card break-inside-avoid flex items-center justify-between gap-2 rounded-md border border-dashed border-gray-400 bg-white text-black ${
                   isCompact
                     ? "min-h-[116px] p-2.5"
