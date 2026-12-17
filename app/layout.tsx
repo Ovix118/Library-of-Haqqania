@@ -5,7 +5,7 @@ import { I18nProvider } from "@/lib/i18n";
 import Header from "@/components/Header";
 import Footer from "@/components/Footer";
 import AppUpdateBanner from "@/components/AppUpdateBanner";
-import SplashScreen from "@/components/SplashScreen";
+import OpeningSplash from "@/components/OpeningSplash";
 import AnalyticsTracker from "@/components/AnalyticsTracker";
 import { OfflineNotice } from "@/components/PWAInstallButton";
 
@@ -45,7 +45,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     >
       <body suppressHydrationWarning className="flex min-h-screen flex-col">
         <I18nProvider>
-          <SplashScreen />
+          <OpeningSplash />
           <AnalyticsTracker />
           <AppUpdateBanner />
           <Header />
