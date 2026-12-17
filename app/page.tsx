@@ -19,7 +19,9 @@ export default function Catalogue() {
   const [total, setTotal] = useState(0);
   const [more, setMore] = useState(false);
   const [stats, setStats] = useState<Stats>({ titles: 0, copies: 0, available: 0, subjects: {}, languages: [] });
+  const [filteredSubjects, setFilteredSubjects] = useState<Record<string, number> | null>(null);
   const reqId = useRef(0);
+  const facetReqId = useRef(0);
 
   useEffect(() => {
     let active = true;
@@ -195,7 +197,7 @@ export default function Catalogue() {
         const pg = await fetchPage(0);
         if (id !== reqId.current) return;
         setBooks(pg.rows);
-        setTotal(pg.total);
+        setTotal(Number(pg.total ?? pg.rows.length));
       } catch {
         if (id === reqId.current) setBooks((prev) => prev ?? []);
       }
@@ -203,6 +205,95 @@ export default function Catalogue() {
     return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, subject, language, onlyAvail, sort]);
+
+  useEffect(() => {
+    const trimmed = q.trim();
+    const hasNonSubjectFilter = Boolean(trimmed || language || onlyAvail);
+
+    if (!hasNonSubjectFilter) {
+      facetReqId.current += 1;
+      setFilteredSubjects(null);
+      return;
+    }
+
+    const id = ++facetReqId.current;
+    const timer = setTimeout(async () => {
+      try {
+        const BATCH_SIZE = 1000;
+        const counts: Record<string, number> = {};
+
+        const addRowSubject = (subjVal: string | null | undefined) => {
+          const s = subjVal?.trim();
+          if (s && s.toLowerCase() !== "null") {
+            counts[s] = (counts[s] ?? 0) + 1;
+          }
+        };
+
+        if (trimmed) {
+          let offset = 0;
+          let gotRpcRows = false;
+
+          while (true) {
+            const { data, error } = await supabase.rpc("search_books", {
+              q: trimmed,
+              f_subject: null,
+              f_language: language,
+              only_available: onlyAvail,
+              sort: "title",
+              p_limit: 1000,
+              p_offset: offset,
+            });
+            if (id !== facetReqId.current) return;
+            const pg = !error && data ? (data as Page) : null;
+            if (!pg || pg.rows.length === 0) break;
+
+            gotRpcRows = true;
+            for (const row of pg.rows) addRowSubject(row.subject);
+            if (pg.rows.length < 1000 || offset + pg.rows.length >= pg.total) break;
+            offset += pg.rows.length;
+          }
+
+          if (gotRpcRows) {
+            if (id === facetReqId.current) setFilteredSubjects(counts);
+            return;
+          }
+        }
+
+        const safe = trimmed.replace(/[,()]/g, " ").trim();
+        let directOffset = 0;
+        while (true) {
+          let req = supabase.from("books").select("subject");
+          if (language) req = req.eq("language", language);
+          if (onlyAvail) req = req.gt("copies_available", 0);
+          if (safe) {
+            req = req.or(
+              `title.ilike.%${safe}%,title_roman.ilike.%${safe}%,author.ilike.%${safe}%,author_roman.ilike.%${safe}%,publisher.ilike.%${safe}%,serial_no.ilike.%${safe}%,shelf.ilike.%${safe}%`
+            );
+          }
+
+          const { data: rows, error } = await req
+            .order("id", { ascending: true })
+            .range(directOffset, directOffset + BATCH_SIZE - 1);
+
+          if (id !== facetReqId.current) return;
+          if (error || !rows) break;
+
+          for (const row of rows as Array<{ subject: string | null }>) {
+            addRowSubject(row.subject);
+          }
+
+          if (rows.length < BATCH_SIZE) break;
+          directOffset += BATCH_SIZE;
+        }
+
+        if (id === facetReqId.current) setFilteredSubjects(counts);
+      } catch {
+        // Keep previous facet counts gracefully on transient errors
+      }
+    }, trimmed ? 250 : 0);
+
+    return () => clearTimeout(timer);
+  }, [q, language, onlyAvail]);
 
   const loadMore = async () => {
     if (!books) return;
@@ -219,7 +310,7 @@ export default function Catalogue() {
   };
 
   const n = (x: number | null | undefined) => (x ?? 0).toLocaleString(numLocale);
-  const subjectCounts = useMemo(() => {
+  const baseSubjectCounts = useMemo(() => {
     const map = new Map<string, number>();
     for (const [k, count] of Object.entries(stats.subjects ?? {})) {
       const trimmed = k.trim();
@@ -229,8 +320,20 @@ export default function Catalogue() {
     }
     return map;
   }, [stats]);
+  const subjectCounts = useMemo(() => {
+    if (filteredSubjects === null) return baseSubjectCounts;
+    const map = new Map<string, number>();
+    for (const [k, count] of Object.entries(filteredSubjects)) {
+      const trimmed = k.trim();
+      if (trimmed && trimmed.toLowerCase() !== "null") {
+        map.set(trimmed, (map.get(trimmed) ?? 0) + (count ?? 0));
+      }
+    }
+    return map;
+  }, [filteredSubjects, baseSubjectCounts]);
   const subjects = useMemo(() => {
-    const known = new Set<string>(subjectCounts.keys());
+    const known = new Set<string>([...baseSubjectCounts.keys(), ...subjectCounts.keys()]);
+    if (subject) known.add(subject);
     for (const b of books ?? []) {
       const s = b.subject?.trim();
       if (s && s.toLowerCase() !== "null") known.add(s);
@@ -240,7 +343,8 @@ export default function Catalogue() {
       .filter((s) => !SUBJECTS.includes(s))
       .sort((a, b) => a.localeCompare(b, lang));
     return [...standard, ...custom];
-  }, [subjectCounts, books, lang]);
+  }, [baseSubjectCounts, subjectCounts, subject, books, lang]);
+  const showSubjectCount = filteredSubjects !== null || baseSubjectCounts.size > 0;
   const hasFilters = Boolean(q.trim() || subject || language || onlyAvail);
   const clearFilters = () => { setQ(""); setSubject(null); setLanguage(null); setOnlyAvail(false); };
   const statsLanguages = (stats.languages ?? []).filter(Boolean);
@@ -278,7 +382,7 @@ export default function Catalogue() {
         <button className={chip(subject === null)} onClick={() => setSubject(null)}>{t("allSubjects")}</button>
         {subjects.map((s) => (
           <button key={s} className={chip(subject === s)} onClick={() => setSubject(subject === s ? null : s)}>
-            {sub(s)}{subjectCounts.has(s) ? <> <span className="latin text-[11px] opacity-60">{n(subjectCounts.get(s))}</span></> : null}
+            {sub(s)}{showSubjectCount ? <> <span className="latin text-[11px] opacity-60">{n(subjectCounts.get(s) ?? 0)}</span></> : null}
           </button>
         ))}
       </div>
