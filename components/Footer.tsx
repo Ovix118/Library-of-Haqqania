@@ -4,7 +4,6 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useI18n } from "@/lib/i18n";
 import AppQRModal from "./AppQRModal";
-import InstallAppButton from "./InstallAppButton";
 import DeveloperContactModal from "./DeveloperContactModal";
 
 export default function Footer() {
@@ -70,7 +69,6 @@ export default function Footer() {
                 <span>{t("appQrBtn")}</span>
               </button>
             )}
-            {isHome && <InstallAppButton />}
           </div>
         </div>
       </footer>

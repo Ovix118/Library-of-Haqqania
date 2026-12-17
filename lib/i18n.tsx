@@ -669,16 +669,6 @@ const dict = {
   qrPreset2x7: { ur: "2×7 · تجویز کردہ (بہترین اسکین)", ar: "2×7 · موصى به (مسح فائق)", en: "2×7 · Recommended High-Scan" },
   qrPreset3x6: { ur: "3×6 · درمیانہ کتاب لیبل", ar: "3×6 · ملصق كتاب متوسط", en: "3×6 · Medium Book" },
   qrPreset3x7: { ur: "3×7 · مختصر کتاب لیبل", ar: "3×7 · ملصق كتاب مدمج", en: "3×7 · Compact Book" },
-  downloadAndroidApk: {
-    ur: "اینڈرائیڈ ایپ ڈاؤن لوڈ کریں (APK)",
-    ar: "تحميل تطبيق الأندرويد (APK)",
-    en: "Download Android App (APK)",
-  },
-  downloadAndroidApkSub: {
-    ur: "Android • Direct APK Download",
-    ar: "Android • Direct APK Download",
-    en: "Android • Direct APK Download",
-  },
   splashTitle: {
     ur: "دار العلوم حقانیہ • کتب خانہ",
     ar: "دار العلوم حقانية • المكتبة",
