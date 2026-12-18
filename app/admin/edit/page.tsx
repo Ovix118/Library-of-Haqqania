@@ -6,7 +6,6 @@ import { useI18n, Key } from "@/lib/i18n";
 import AdminGate from "@/components/AdminGate";
 import Cover from "@/components/Cover";
 import SubjectField from "@/components/SubjectField";
-import BookQRModal from "@/components/BookQRModal";
 import BookCoverScanner, { ExtractedCoverData } from "@/components/BookCoverScanner";
 
 const ORDINAL_VOLUMES: [RegExp, number][] = [
@@ -83,7 +82,6 @@ function Editor() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [showQr, setShowQr] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -248,18 +246,6 @@ function Editor() {
     <form onSubmit={save} className="rounded-2xl border border-line bg-card p-4 sm:p-6">
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h1 className="nastaliq text-xl font-bold text-green-900">{id ? t("editBook") : t("newBook")}</h1>
-        {id && (
-          <button
-            type="button"
-            onClick={() => setShowQr(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-gold bg-gold-soft/50 px-3 py-1.5 text-xs font-semibold text-green-900 transition hover:bg-gold-soft"
-          >
-            <svg className="h-4 w-4 shrink-0 text-[#134E3A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 3h3m3 0h-3m0-3v6" />
-            </svg>
-            <span>{t("qrCode")}</span>
-          </button>
-        )}
       </div>
       {!id && (
         <BookCoverScanner
@@ -344,25 +330,6 @@ function Editor() {
         <button type="button" onClick={() => router.push("/admin/")} className="rounded-lg border border-line px-6 py-2.5">{t("cancel")}</button>
       </div>
     </form>
-    <BookQRModal
-      book={
-        id && showQr
-          ? {
-              id,
-              title: f.title,
-              author: f.author,
-              subject: f.subject,
-              publisher: f.publisher,
-              volumes: f.volumes,
-              print_type: f.print_type,
-              shelf: f.shelf,
-              copies_total: f.copies_total,
-              serial_no: f.serial_no,
-            }
-          : null
-      }
-      onClose={() => setShowQr(false)}
-    />
     </>
   );
 }

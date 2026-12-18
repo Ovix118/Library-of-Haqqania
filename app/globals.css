@@ -140,18 +140,8 @@ input, select, textarea { font: inherit; }
   }
   .qr-sheet-dynamic .qr-sticker-card {
     height: var(--qr-row-h, 36.8mm) !important;
-    padding: 2mm 2.5mm !important;
+    padding: 2.5mm 3mm !important;
     overflow: hidden !important;
-  }
-  .qr-sheet-dynamic .qr-code-box {
-    background: #ffffff !important;
-    padding: 1.5mm !important;
-    flex-shrink: 0 !important;
-  }
-  .qr-sheet-dynamic .qr-code-box svg {
-    width: var(--qr-svg-mm, 27.5mm) !important;
-    height: var(--qr-svg-mm, 27.5mm) !important;
-    display: block !important;
   }
   html[data-print-mode="app-qr-poster"] body > *:not(#app-qr-print-poster) {
     display: none !important;

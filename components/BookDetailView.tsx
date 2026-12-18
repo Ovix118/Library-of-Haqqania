@@ -4,16 +4,13 @@ import Link from "next/link";
 import { supabase, Book, BOOK_COLUMNS } from "@/lib/supabase";
 import { useI18n, Key } from "@/lib/i18n";
 import Cover from "@/components/Cover";
-import BookQRCode from "@/components/BookQRCode";
 
 export default function BookDetailView({ id }: { id: string | null }) {
   const { t, sub, lng, val, lang, isRtl, dateLocale, numLocale } = useI18n();
   const [book, setBook] = useState<Book | null | undefined>(undefined);
-  const [showQR, setShowQR] = useState(false);
 
   useEffect(() => {
     let active = true;
-    setShowQR(false);
     if (!id) {
       setBook(null);
       return;
@@ -172,36 +169,7 @@ export default function BookDetailView({ id }: { id: string | null }) {
                 {t("pdfSoon")}
               </span>
             )}
-
-            <button
-              type="button"
-              onClick={() => setShowQR((prev) => !prev)}
-              aria-expanded={showQR}
-              className={`inline-flex items-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold transition ${
-                showQR
-                  ? "border-[#134E3A] bg-[#134E3A] text-white hover:bg-green-900"
-                  : "border-[#D4AF37] bg-gold-soft/45 text-[#134E3A] hover:bg-gold-soft"
-              }`}
-            >
-              <svg
-                className={`h-4 w-4 shrink-0 ${showQR ? "text-[#D4AF37]" : "text-[#134E3A]"}`}
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                aria-hidden="true"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  d="M4 4h6v6H4V4zm10 0h6v6h-6V4zM4 14h6v6H4v-6zm10 3h3m3 0h-3m0-3v6"
-                />
-              </svg>
-              <span>{showQR ? t("hideBookQr") : t("showBookQr")}</span>
-            </button>
           </div>
-
-          {showQR && <BookQRCode book={book} size={224} compact />}
         </div>
       </div>
     </div>

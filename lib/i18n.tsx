@@ -295,6 +295,30 @@ const dict = {
   },
   aboutEmailLabel: { ur: "ای میل", ar: "البريد الإلكتروني", en: "Email" },
   aboutBrowseCta: { ur: "کتب خانے کی فہرست تلاش کریں", ar: "تصفّح فهرس الكتب", en: "Explore the Book Catalogue" },
+  aboutAlHaqKicker: {
+    ur: "علمی و فکری ترجمان · تاسیس 1965ء",
+    ar: "مجلة الجامعة العلمية · تأسست عام 1965م",
+    en: "Official Monthly Journal · Est. 1965",
+  },
+  aboutAlHaqTitle: {
+    ur: "ماہنامہ الحق",
+    ar: "مجلة الحق الشهرية",
+    en: "Monthly Al-Haq",
+  },
+  aboutAlHaqDesc: {
+    ur: "ماہنامہ الحق جامعہ دار العلوم حقانیہ کا باوقار ماہانہ علمی، دینی اور تحقیقی مجلہ ہے جو 1965ء سے شائع ہو رہا ہے۔ اس کے آن لائن آرکائیو میں گزشتہ شمارے، PDF فائلیں، علمی مضامین اور مستند فتاویٰ دست یاب ہیں۔",
+    ar: "مجلة الحق هي المجلة الشهرية العلمية والفكرية لجامعة دار العلوم حقانية، وتصدر منذ عام 1965م. يضم أرشيفها الإلكتروني الأعداد السابقة، وملفات PDF، والمقالات البحثية، والفتاوى الشرعية.",
+    en: "Monthly Al-Haq is the official scholarly journal of Jamia Darul Uloom Haqqania, published since 1965. Its digital archive provides access to past issues, downloadable PDFs, research articles, and fatawa.",
+  },
+  aboutAlHaqTagIssues: { ur: "قدیم شمارے", ar: "الأعداد المؤرشفة", en: "Archived Issues" },
+  aboutAlHaqTagPdf: { ur: "PDF نسخے", ar: "ملفات PDF", en: "PDFs" },
+  aboutAlHaqTagArticles: { ur: "علمی مضامین", ar: "مقالات علمية", en: "Articles" },
+  aboutAlHaqTagFatawa: { ur: "فتاویٰ", ar: "الفتاوى", en: "Fatawa" },
+  aboutAlHaqCta: {
+    ur: "ماہنامہ الحق کی ویب سائٹ دیکھیں",
+    ar: "زيارة موقع مجلة الحق",
+    en: "Visit Monthly Al-Haq",
+  },
   customSubjectOption: { ur: "دیگر / نیا فن لکھیں", ar: "أخرى / إدخال فن مخصص", en: "Other / Custom Subject" },
   customSubjectPh: {
     ur: "نیا فن لکھیں (مثلاً: اصولِ تفسیر، سیرت، ادبِ عربی)",
@@ -620,11 +644,11 @@ const dict = {
     en: "Copied",
   },
   qrLabelsTab: { ur: "کیو آر اسٹیکرز پرنٹ کریں", ar: "طباعة ملصقات QR", en: "Print QR Labels" },
-  qrStudioTitle: { ur: "کیو آر اسٹیکرز پرنٹ اسٹوڈیو", ar: "استوديو طباعة ملصقات QR", en: "QR Label Print Studio" },
+  qrStudioTitle: { ur: "A4 اسٹیکرز پرنٹ اسٹوڈیو", ar: "استوديو طباعة ملصقات A4", en: "A4 Label Print Studio" },
   qrStudioSubtitle: {
     ur: "کتابوں اور الماریوں کے لیے A4 اسٹیکر شیٹس تیار اور پرنٹ کریں۔ ریک کے مطابق فلٹر کریں، کتابیں منتخب کریں اور اسٹیکر کا سائز چنیں۔",
-    ar: "جهّز واطبع أوراق ملصقات QR بحجم A4 للكتب والرفوف. صفِّ حسب رقم الرف، واختر الكتب وحجم الملصق.",
-    en: "Prepare and bulk-print A4 QR sticker sheets for books and shelves. Filter by rack, select books, and choose your label layout.",
+    ar: "جهّز واطبع أوراق ملصقات بحجم A4 للكتب والرفوف. صفِّ حسب رقم الرف، واختر الكتب وحجم الملصق.",
+    en: "Prepare and bulk-print A4 sticker sheets for books and shelves. Filter by rack, select books, and choose your label layout.",
   },
   qrFilterRackLabel: { ur: "ریک نمبر", ar: "رقم الرف", en: "Rack No." },
   qrAllRacks: { ur: "تمام ریک", ar: "جميع الرفوف", en: "All Racks" },
@@ -654,7 +678,7 @@ const dict = {
   qrNoneSelected: {
     ur: "اسٹیکر شیٹ دیکھنے اور پرنٹ کرنے کے لیے اوپر سے کم از کم ایک کتاب منتخب کریں۔",
     ar: "يرجى تحديد كتاب واحد على الأقل من القائمة أعلاه لمعاينة الملصقات وطباعتها.",
-    en: "Select at least one book above to preview and print your QR sticker sheet.",
+    en: "Select at least one book above to preview and print your sticker sheet.",
   },
   qrStickerHeader: {
     ur: "دار العلوم حقانیہ • کتب خانہ",
@@ -669,7 +693,7 @@ const dict = {
   qrRowsLabel: { ur: "قطاریں (3–8)", ar: "الصفوف (3–8)", en: "Rows (3–8)" },
   qrPerPageUnit: { ur: "فی صفحہ", ar: "لكل صفحة", en: "/ page" },
   qrPreset2x5: { ur: "2×5 · بڑا الماری لیبل", ar: "2×5 · ملصق رف كبير", en: "2×5 · Extra-Large Shelf" },
-  qrPreset2x7: { ur: "2×7 · تجویز کردہ (بہترین اسکین)", ar: "2×7 · موصى به (مسح فائق)", en: "2×7 · Recommended High-Scan" },
+  qrPreset2x7: { ur: "2×7 · تجویز کردہ (متوازن سائز)", ar: "2×7 · موصى به (حجم متوازن)", en: "2×7 · Recommended Standard" },
   qrPreset3x6: { ur: "3×6 · درمیانہ کتاب لیبل", ar: "3×6 · ملصق كتاب متوسط", en: "3×6 · Medium Book" },
   qrPreset3x7: { ur: "3×7 · مختصر کتاب لیبل", ar: "3×7 · ملصق كتاب مدمج", en: "3×7 · Compact Book" },
   splashTitle: {

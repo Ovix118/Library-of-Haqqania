@@ -5,8 +5,6 @@ import { supabase, Book, BOOK_COLUMNS } from "@/lib/supabase";
 import { useI18n } from "@/lib/i18n";
 import AdminGate from "@/components/AdminGate";
 import Cover from "@/components/Cover";
-import BookQRModal from "@/components/BookQRModal";
-import type { QRBookInfo } from "@/components/BookQRCode";
 
 type Page = { total: number; rows: Book[] };
 const PAGE = 50;
@@ -18,7 +16,6 @@ function Manage() {
   const [total, setTotal] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [more, setMore] = useState(false);
-  const [qrBook, setQrBook] = useState<QRBookInfo | null>(null);
   const [confirmDelId, setConfirmDelId] = useState<string | null>(null);
   const [actionErr, setActionErr] = useState("");
   const reqId = useRef(0);
@@ -242,14 +239,6 @@ function Manage() {
                 <button aria-label={t("ret")} title={t("ret")} disabled={busyId === b.id || !hasCopies || avail >= totalCopies} onClick={() => adjust(b, 1)} className="h-9 w-9 rounded-full border border-line text-lg leading-none disabled:opacity-30">+</button>
               </div>
               <div className="flex shrink-0 items-center gap-1 ltr:ml-auto rtl:mr-auto sm:ltr:ml-0 sm:rtl:mr-0">
-                <button
-                  type="button"
-                  onClick={() => setQrBook(b)}
-                  title={t("qrCode")}
-                  className="latin rounded-md border border-green-800/30 bg-paper px-2.5 py-1.5 text-xs font-semibold text-[#134E3A] transition hover:bg-gold-soft"
-                >
-                  {t("qrBtn")}
-                </button>
                 <Link href={`/admin/edit/?id=${b.id}`} className="rounded-md px-2.5 py-1.5 text-xs text-green-800 hover:bg-gold-soft">{t("edit")}</Link>
                 {confirmDelId === b.id ? (
                   <>
@@ -293,7 +282,6 @@ function Manage() {
           </button>
         </div>
       )}
-      <BookQRModal book={qrBook} onClose={() => setQrBook(null)} />
     </>
   );
 }

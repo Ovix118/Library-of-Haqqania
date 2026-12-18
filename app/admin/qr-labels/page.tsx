@@ -1,10 +1,8 @@
 "use client";
 import { CSSProperties, useEffect, useMemo, useState } from "react";
-import { QRCodeSVG } from "qrcode.react";
 import { supabase } from "@/lib/supabase";
 import { useI18n, Key } from "@/lib/i18n";
 import AdminGate from "@/components/AdminGate";
-import { formatBookQrText } from "@/components/BookQRCode";
 
 type ColCount = 1 | 2 | 3;
 type RowCount = 3 | 4 | 5 | 6 | 7 | 8;
@@ -35,15 +33,14 @@ const PRESETS: GridPreset[] = [
   { cols: 3, rows: 7, labelKey: "qrPreset3x7" },
 ];
 
-// Camera-safe minimum QR dimensions (screen px + physical print mm)
-const QR_SPEC_BY_COLS: Record<ColCount, { px: number; mm: number; minCardHeightMm: number }> = {
-  3: { px: 84, mm: 22, minCardHeightMm: 29 },
-  2: { px: 104, mm: 27.5, minCardHeightMm: 34.5 },
-  1: { px: 128, mm: 34, minCardHeightMm: 41 },
+const MIN_CARD_HEIGHT_BY_COLS: Record<ColCount, number> = {
+  3: 27,
+  2: 31,
+  1: 38,
 };
 
 function QrLabelPrintStudio() {
-  const { t, lang, numLocale } = useI18n();
+  const { t, sub, lang, numLocale } = useI18n();
   const [books, setBooks] = useState<PrintableBook[] | null>(null);
   const [loadErr, setLoadErr] = useState("");
   const [rackFilter, setRackFilter] = useState("");
@@ -194,15 +191,14 @@ function QrLabelPrintStudio() {
   const selectedCount = selectedBooks.length;
   const pagesEstimate = selectedCount > 0 ? Math.ceil(selectedCount / perPage) : 0;
 
-  const qrSpec = QR_SPEC_BY_COLS[cols];
+  const minCardHeightMm = MIN_CARD_HEIGHT_BY_COLS[cols];
   // Compute exact A4 row height (276mm usable height inside 10mm A4 margins with 3mm row gaps)
   const rawRowHeightMm = Math.floor(((276 - (rows - 1) * 3) / rows) * 10) / 10;
-  const rowHeightMm = Math.max(qrSpec.minCardHeightMm, rawRowHeightMm);
+  const rowHeightMm = Math.max(minCardHeightMm, rawRowHeightMm);
 
   const sheetVars = {
     "--qr-cols": String(cols),
     "--qr-row-h": `${rowHeightMm}mm`,
-    "--qr-svg-mm": `${qrSpec.mm}mm`,
   } as CSSProperties;
 
   const screenGridColsCls =
@@ -366,10 +362,7 @@ function QrLabelPrintStudio() {
               <span className="latin" dir="ltr">
                 {n(cols)}×{n(rows)}
               </span>{" "}
-              · {n(perPage)} {t("qrPerPageUnit")} ·{" "}
-              <span className="latin text-muted" dir="ltr">
-                {qrSpec.mm}mm QR
-              </span>
+              · {n(perPage)} {t("qrPerPageUnit")}
             </div>
           </div>
         </div>
@@ -514,56 +507,54 @@ function QrLabelPrintStudio() {
           className={`qr-sheet-dynamic grid gap-3 rounded-xl border border-line bg-white p-4 shadow-xs print:rounded-none print:border-0 print:p-0 print:shadow-none ${screenGridColsCls}`}
         >
           {selectedBooks.map((b) => {
-            const qrText = formatBookQrText(b);
             const titleText = displayTitle(b);
 
             return (
               <article
                 key={String(b.id)}
-                className={`qr-sticker-card break-inside-avoid flex items-center justify-between gap-2 rounded-md border border-dashed border-gray-400 bg-white text-black ${
+                className={`qr-sticker-card break-inside-avoid flex flex-col justify-between rounded-md border border-dashed border-gray-400 bg-white text-black ${
                   isCompact
-                    ? "min-h-[116px] p-2.5"
+                    ? "min-h-[108px] gap-1.5 p-2.5"
                     : isExtraLarge
-                      ? "min-h-[164px] p-3.5"
-                      : "min-h-[136px] p-3"
+                      ? "min-h-[144px] gap-2.5 p-4"
+                      : "min-h-[124px] gap-2 p-3.5"
                 }`}
               >
-                {/* Compact Text Side */}
-                <div className="flex h-full min-w-0 flex-1 flex-col justify-between gap-1">
-                  <div className="min-w-0">
+                <div className="min-w-0">
+                  <p
+                    className={`truncate border-b border-gray-200 pb-1 font-semibold text-gray-600 ${
+                      isCompact ? "text-[9px] leading-tight" : "text-[10.5px] leading-tight"
+                    }`}
+                  >
+                    {t("qrStickerHeader")}
+                  </p>
+                  <h3
+                    dir="auto"
+                    className={`naskh mt-1.5 line-clamp-2 font-bold text-black ${
+                      isCompact
+                        ? "text-[13px] leading-[1.35]"
+                        : isExtraLarge
+                          ? "text-[17px] leading-[1.45]"
+                          : "text-[15px] leading-[1.4]"
+                    }`}
+                  >
+                    {titleText}
+                  </h3>
+                  {b.author && (
                     <p
-                      className={`truncate font-semibold text-gray-700 ${
-                        isCompact ? "text-[9px] leading-tight" : "text-[10.5px] leading-tight"
-                      }`}
-                    >
-                      {t("qrStickerHeader")}
-                    </p>
-                    <h3
                       dir="auto"
-                      className={`naskh mt-0.5 line-clamp-2 font-bold text-black ${
-                        isCompact
-                          ? "text-[12px] leading-[1.35]"
-                          : isExtraLarge
-                            ? "text-[16px] leading-[1.45]"
-                            : "text-[14px] leading-[1.4]"
+                      className={`mt-0.5 line-clamp-1 text-gray-700 ${
+                        isCompact ? "text-[10.5px] leading-tight" : "text-[12px] leading-snug"
                       }`}
                     >
-                      {titleText}
-                    </h3>
-                    {b.author && (
-                      <p
-                        dir="auto"
-                        className={`mt-0.5 line-clamp-1 text-gray-700 ${
-                          isCompact ? "text-[10px] leading-tight" : "text-[11.5px] leading-snug"
-                        }`}
-                      >
-                        {b.author}
-                      </p>
-                    )}
-                  </div>
+                      {b.author}
+                    </p>
+                  )}
+                </div>
 
-                  {(b.shelf || b.serial_no) && (
-                    <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                {(b.shelf || b.subject || b.serial_no) && (
+                  <div className="flex flex-wrap items-center justify-between gap-1.5 pt-1">
+                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
                       {b.shelf && (
                         <span
                           className={`inline-flex max-w-full items-center truncate rounded-full border border-black bg-black font-bold text-white ${
@@ -575,31 +566,30 @@ function QrLabelPrintStudio() {
                           {t("qrStickerRackPrefix")} {b.shelf}
                         </span>
                       )}
-                      {b.serial_no && (
+                      {b.subject && (
                         <span
-                          dir="ltr"
-                          className={`latin font-semibold text-gray-800 tabular-nums ${
-                            isCompact ? "text-[9px]" : "text-[10.5px]"
+                          className={`inline-flex max-w-full items-center truncate rounded-full border border-gray-300 bg-gray-100 font-semibold text-gray-800 ${
+                            isCompact
+                              ? "px-2 py-0.5 text-[9.5px] leading-tight"
+                              : "px-2.5 py-0.5 text-[10.5px] leading-snug"
                           }`}
                         >
-                          #{b.serial_no}
+                          {sub(b.subject)}
                         </span>
                       )}
                     </div>
-                  )}
-                </div>
-
-                {/* High-Contrast QR Code Inside Pure-White Quiet Zone */}
-                <div className="qr-code-box shrink-0 rounded-sm bg-white p-1.5">
-                  <QRCodeSVG
-                    value={qrText}
-                    size={qrSpec.px}
-                    level="Q"
-                    fgColor="#000000"
-                    bgColor="#FFFFFF"
-                    includeMargin={false}
-                  />
-                </div>
+                    {b.serial_no && (
+                      <span
+                        dir="ltr"
+                        className={`latin shrink-0 font-semibold text-gray-800 tabular-nums ${
+                          isCompact ? "text-[9.5px]" : "text-[11px]"
+                        }`}
+                      >
+                        #{b.serial_no}
+                      </span>
+                    )}
+                  </div>
+                )}
               </article>
             );
           })}

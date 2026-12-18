@@ -225,6 +225,96 @@ export default function AboutPage() {
         </section>
       </div>
 
+      {/* 5b. Monthly Al-Haq Journal Reference Card */}
+      <section
+        aria-labelledby="alhaq-heading"
+        className="rounded-2xl border border-gold/45 bg-card p-5 sm:p-8"
+      >
+        <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
+          <div className="min-w-0 max-w-3xl space-y-3">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span
+                aria-hidden="true"
+                className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-gold/50 bg-gold-soft/55 text-green-900"
+              >
+                <svg
+                  className="h-5 w-5"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"
+                  />
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M8.5 7h7M8.5 11h5" />
+                </svg>
+              </span>
+              <p className="text-xs font-semibold tracking-wide text-gold">
+                {t("aboutAlHaqKicker")}
+              </p>
+            </div>
+
+            <h2
+              id="alhaq-heading"
+              className="nastaliq text-xl font-bold text-green-900 sm:text-2xl"
+            >
+              {t("aboutAlHaqTitle")}
+            </h2>
+
+            <p className="text-sm leading-relaxed text-muted sm:text-base">
+              {t("aboutAlHaqDesc")}
+            </p>
+
+            <ul className="flex flex-wrap items-center gap-x-4 gap-y-1.5 pt-1 text-xs font-medium text-green-900">
+              {(
+                [
+                  "aboutAlHaqTagIssues",
+                  "aboutAlHaqTagPdf",
+                  "aboutAlHaqTagArticles",
+                  "aboutAlHaqTagFatawa",
+                ] as Key[]
+              ).map((key) => (
+                <li key={key} className="inline-flex items-center gap-1.5">
+                  <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-gold" />
+                  <span>{t(key)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="flex shrink-0 flex-col items-start gap-2 lg:items-end">
+            <a
+              href="https://alhaq.jamiahaqqania.edu.pk/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-green-800 px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-green-900 sm:w-auto"
+            >
+              <span>{t("aboutAlHaqCta")}</span>
+              <svg
+                className="h-4 w-4 shrink-0 text-gold-soft rtl:-scale-x-100"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                aria-hidden="true"
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M14 5h5v5m0-5L10 14M19 13v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"
+                />
+              </svg>
+            </a>
+            <span dir="ltr" className="latin text-[11px] text-muted">
+              alhaq.jamiahaqqania.edu.pk
+            </span>
+          </div>
+        </div>
+      </section>
+
       {/* 6. Scan to Open on Mobile (Library App QR Card) */}
       <section
         aria-labelledby="app-qr-heading"
