@@ -4,6 +4,7 @@ import { supabase, Book, BOOK_COLUMNS, SUBJECTS, LANGUAGES } from "@/lib/supabas
 import { useI18n } from "@/lib/i18n";
 import { trackEvent } from "@/lib/analytics";
 import BookCard from "@/components/BookCard";
+import PublicCoverRackScanner from "@/components/PublicCoverRackScanner";
 
 type Stats = { titles: number; copies: number; available: number; subjects: Record<string, number>; languages: string[] };
 type Page = { total: number; rows: Book[] };
@@ -418,16 +419,19 @@ export default function Catalogue() {
     <>
       <section className="-mx-4 mb-6 border-b border-line bg-gradient-to-b from-green-900 to-green-800 px-4 pb-8 pt-6 text-white sm:rounded-b-2xl">
         <p className="nastaliq mx-auto max-w-2xl text-center text-sm text-gold-soft sm:text-base">{t("tagline")}</p>
-        <div className="relative mx-auto mt-4 max-w-2xl">
-          <svg className="pointer-events-none absolute top-1/2 h-5 w-5 -translate-y-1/2 text-muted ltr:left-4 rtl:right-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-          <input
-            type="search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            placeholder={t("searchPh")}
-            className="w-full rounded-xl border-0 bg-card py-3.5 text-base text-ink shadow-lg placeholder:text-muted/70 ltr:pl-12 ltr:pr-4 rtl:pr-12 rtl:pl-4"
-            aria-label={t("searchPh")}
-          />
+        <div className="mx-auto mt-4 flex max-w-2xl items-stretch gap-2">
+          <div className="relative min-w-0 flex-1">
+            <svg className="pointer-events-none absolute top-1/2 h-5 w-5 -translate-y-1/2 text-muted ltr:left-4 rtl:right-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <input
+              type="search"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder={t("searchPh")}
+              className="w-full rounded-xl border-0 bg-card py-3.5 text-base text-ink shadow-lg placeholder:text-muted/70 ltr:pl-12 ltr:pr-4 rtl:pr-12 rtl:pl-4"
+              aria-label={t("searchPh")}
+            />
+          </div>
+          <PublicCoverRackScanner onSearchManually={(queryText) => setQ(queryText)} />
         </div>
         <div className="mx-auto mt-5 grid max-w-2xl grid-cols-3 gap-2 text-center">
           {[[t("titles"), stats.titles], [t("copies"), stats.copies], [t("availableNow"), stats.available]].map(([label, val]) => (

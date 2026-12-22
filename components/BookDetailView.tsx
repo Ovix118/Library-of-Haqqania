@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { supabase, Book, BOOK_COLUMNS } from "@/lib/supabase";
 import { useI18n, Key } from "@/lib/i18n";
 import { trackEvent } from "@/lib/analytics";
@@ -8,8 +9,55 @@ import Cover from "@/components/Cover";
 
 export default function BookDetailView({ id }: { id: string | null }) {
   const { t, sub, lng, val, lang, isRtl, dateLocale, numLocale } = useI18n();
+  const router = useRouter();
   const [book, setBook] = useState<Book | null | undefined>(undefined);
+  const [isAdmin, setIsAdmin] = useState(false);
   const trackedBookIdRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+
+    const resolveAdmin = async (
+      user: { app_metadata?: Record<string, unknown> } | null | undefined
+    ) => {
+      if (!user) {
+        if (active) setIsAdmin(false);
+        return;
+      }
+      if (user.app_metadata?.role === "admin") {
+        if (active) setIsAdmin(true);
+        return;
+      }
+      try {
+        const { data } = await supabase.rpc("is_admin");
+        if (active) setIsAdmin(Boolean(data));
+      } catch {
+        if (active) setIsAdmin(false);
+      }
+    };
+
+    supabase.auth
+      .getUser()
+      .then(({ data }) => {
+        void resolveAdmin(data?.user ?? null);
+      })
+      .catch(() => {
+        if (active) setIsAdmin(false);
+      });
+
+    const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT" || !session?.user) {
+        if (active) setIsAdmin(false);
+        return;
+      }
+      void resolveAdmin(session.user);
+    });
+
+    return () => {
+      active = false;
+      authListener.subscription.unsubscribe();
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -184,6 +232,34 @@ export default function BookDetailView({ id }: { id: string | null }) {
                   {fmtNum(avail)} / {fmtNum(totalCopies)}
                 </span>
               </span>
+            )}
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => router.push(`/admin/edit/?id=${encodeURIComponent(book.id)}`)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-gold/60 bg-gold-soft/60 px-3.5 py-1.5 text-sm font-semibold text-green-900 transition hover:border-green-800 hover:bg-green-800 hover:text-white"
+              >
+                <svg
+                  className="h-4 w-4 shrink-0"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  aria-hidden="true"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"
+                  />
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    d="M18.5 2.5a2.121 2.121 0 113 3L12 15l-4 1 1-4 9.5-9.5z"
+                  />
+                </svg>
+                <span>{t("edit")}</span>
+              </button>
             )}
           </div>
 

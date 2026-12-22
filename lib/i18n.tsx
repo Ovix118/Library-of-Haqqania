@@ -1467,6 +1467,66 @@ const dict = {
     ar: "أنظمة التشغيل",
     en: "Operating Systems",
   },
+  publicScanRackTooltip: {
+    ur: "کتاب کی تصویر سے الماری تلاش کریں",
+    ar: "البحث عن الرف عبر صورة الغلاف",
+    en: "Scan cover to find rack",
+  },
+  publicScanLoading: {
+    ur: "کتاب کا سرورق پڑھا جا رہا ہے…",
+    ar: "جارٍ قراءة غلاف الكتاب…",
+    en: "Scanning book cover…",
+  },
+  publicScanModalTitle: {
+    ur: "الماری / کتاب کی تلاش کا نتیجہ",
+    ar: "نتيجة البحث عبر الغلاف",
+    en: "Cover Scan Result",
+  },
+  publicScanDetectedTitle: {
+    ur: "پڑھا گیا نام",
+    ar: "العنوان المستخرج",
+    en: "Detected title",
+  },
+  publicScanRackLabel: {
+    ur: "الماری",
+    ar: "الرف",
+    en: "Rack",
+  },
+  publicScanRackUnassigned: {
+    ur: "الماری نمبر درج نہیں",
+    ar: "رقم الرف غير محدد",
+    en: "Rack not assigned",
+  },
+  publicScanOpenDetails: {
+    ur: "کتاب کی تفصیلات کھولیں",
+    ar: "فتح تفاصيل الكتاب",
+    en: "Open Book Details",
+  },
+  publicScanAnother: {
+    ur: "دوبارہ اسکین کریں",
+    ar: "مسح غلاف آخر",
+    en: "Scan Another",
+  },
+  publicScanSearchManually: {
+    ur: "دستی تلاش کریں",
+    ar: "البحث يدوياً",
+    en: "Search Manually",
+  },
+  publicScanNoMatchTitle: {
+    ur: "کیٹلاگ میں اس کتاب کا عین ریکارڈ نہیں ملا",
+    ar: "لم يتم العثور على مطابقة في الفهرس",
+    en: "No matching book found in the catalogue",
+  },
+  publicScanNoMatchDesc: {
+    ur: "آپ پڑھے گئے نام کے ذریعے سرچ بار میں دستی طور پر تلاش کر کے ملتی جلتی کتابیں دیکھ سکتے ہیں۔",
+    ar: "يمكنك البحث يدوياً في شريط البحث باستخدام الاسم المستخرج للعثور على أقرب النتائج.",
+    en: "You can search manually in the search bar using the detected title to check close matches.",
+  },
+  publicScanMultipleHint: {
+    ur: "ملتی جلتی اہم کتابیں",
+    ar: "أقرب الكتب المطابقة",
+    en: "Top matching books",
+  },
 } as const;
 
 export type Key = keyof typeof dict;
