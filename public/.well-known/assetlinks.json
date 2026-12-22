@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "app.vercel.library_of_haqqania.twa",
+      "sha256_cert_fingerprints": [
+        "82:14:61:35:68:81:2B:45:CB:53:E5:98:01:6E:A1:B0:1E:96:8B:93:F0:16:AC:B9:0B:35:7A:7A:8D:6D:DB:69"
+      ]
+    }
+  }
+]
