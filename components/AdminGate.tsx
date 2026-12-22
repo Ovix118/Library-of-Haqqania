@@ -275,6 +275,7 @@ export default function AdminGate({ children }: { children: ReactNode }) {
   const isIssues = pathname?.startsWith("/admin/issues");
   const isDonations = pathname?.startsWith("/admin/donations");
   const isQrLabels = pathname?.startsWith("/admin/qr-labels");
+  const isAnalytics = pathname?.startsWith("/admin/analytics");
   const isStats = pathname?.startsWith("/admin/stats");
   const isTimings = pathname?.startsWith("/admin/timings");
   const isHistory = pathname?.startsWith("/admin/history");
@@ -328,6 +329,10 @@ export default function AdminGate({ children }: { children: ReactNode }) {
 
           <Link href="/admin/qr-labels/" className={primaryTabCls(Boolean(isQrLabels))}>
             {t("adminTabQr")}
+          </Link>
+
+          <Link href="/admin/analytics/" className={primaryTabCls(Boolean(isAnalytics))}>
+            {t("adminTabAnalytics")}
           </Link>
 
           <Link href="/admin/stats/" className={primaryTabCls(isSettingsAndLogs)}>

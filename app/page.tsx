@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { supabase, Book, BOOK_COLUMNS, SUBJECTS, LANGUAGES } from "@/lib/supabase";
 import { useI18n } from "@/lib/i18n";
+import { trackEvent } from "@/lib/analytics";
 import BookCard from "@/components/BookCard";
 
 type Stats = { titles: number; copies: number; available: number; subjects: Record<string, number>; languages: string[] };
@@ -22,6 +23,8 @@ export default function Catalogue() {
   const [filteredSubjects, setFilteredSubjects] = useState<Record<string, number> | null>(null);
   const reqId = useRef(0);
   const facetReqId = useRef(0);
+  const lastTrackedSearchRef = useRef<string>("");
+  const searchTrackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -192,17 +195,48 @@ export default function Catalogue() {
 
   useEffect(() => {
     const id = ++reqId.current;
+    if (searchTrackTimerRef.current) {
+      clearTimeout(searchTrackTimerRef.current);
+      searchTrackTimerRef.current = null;
+    }
     const timer = setTimeout(async () => {
       try {
         const pg = await fetchPage(0);
         if (id !== reqId.current) return;
+        const resolvedTotal = Number(pg.total ?? pg.rows.length);
         setBooks(pg.rows);
-        setTotal(Number(pg.total ?? pg.rows.length));
+        setTotal(resolvedTotal);
+
+        const trimmed = q.trim();
+        if (trimmed) {
+          const sig = `${trimmed}::${resolvedTotal}::${subject ?? ""}::${language ?? ""}::${onlyAvail}`;
+          if (lastTrackedSearchRef.current !== sig) {
+            searchTrackTimerRef.current = setTimeout(() => {
+              if (id !== reqId.current) return;
+              lastTrackedSearchRef.current = sig;
+              void trackEvent("search", trimmed, {
+                query_text: trimmed,
+                results_count: resolvedTotal,
+                subject: subject ?? undefined,
+                language: language ?? undefined,
+                only_available: onlyAvail,
+              });
+            }, 750);
+          }
+        } else {
+          lastTrackedSearchRef.current = "";
+        }
       } catch {
         if (id === reqId.current) setBooks((prev) => prev ?? []);
       }
     }, q ? 250 : 0);
-    return () => clearTimeout(timer);
+    return () => {
+      clearTimeout(timer);
+      if (searchTrackTimerRef.current) {
+        clearTimeout(searchTrackTimerRef.current);
+        searchTrackTimerRef.current = null;
+      }
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, subject, language, onlyAvail, sort]);
 
@@ -350,6 +384,33 @@ export default function Catalogue() {
   const statsLanguages = (stats.languages ?? []).filter(Boolean);
   const languages = LANGUAGES.filter((l) => statsLanguages.includes(l)).concat(statsLanguages.filter((l) => !LANGUAGES.includes(l)));
 
+  const displayBooks = useMemo(() => {
+    if (!books) return null;
+    const isDefaultView = !q.trim() && !subject && !language && !onlyAvail;
+    if (!isDefaultView) return books;
+
+    const getCat = (l: string | null | undefined) => {
+      const val = (l ?? "").trim().toLowerCase();
+      if (val === "ur" || val === "اردو" || val.includes("urdu")) return "ur";
+      if (val === "ar" || val === "عربی" || val.includes("arabic")) return "ar";
+      if (val === "en" || val === "english" || val.includes("eng")) return "en";
+      return "other";
+    };
+
+    const urList = books.filter(b => getCat(b.language) === "ur");
+    const arList = books.filter(b => getCat(b.language) === "ar");
+    const enList = books.filter(b => getCat(b.language) === "en");
+
+    const targetUr = urList.slice(0, 2);
+    const targetAr = arList.slice(0, 2);
+    const targetEn = enList.slice(0, 1);
+
+    const pickedIds = new Set([...targetUr, ...targetAr, ...targetEn].map(b => b.id));
+    const remaining = books.filter(b => !pickedIds.has(b.id));
+
+    return [...targetUr, ...targetAr, ...targetEn, ...remaining];
+  }, [books, q, subject, language, onlyAvail]);
+
   const chip = (active: boolean) =>
     `shrink-0 rounded-full border px-3.5 py-1.5 text-sm transition ${active ? "border-green-800 bg-green-800 text-white" : "border-line bg-card text-ink hover:border-green-700"}`;
 
@@ -381,7 +442,17 @@ export default function Catalogue() {
       <div className="chips -mx-4 flex gap-2 overflow-x-auto px-4 pb-2">
         <button className={chip(subject === null)} onClick={() => setSubject(null)}>{t("allSubjects")}</button>
         {subjects.map((s) => (
-          <button key={s} className={chip(subject === s)} onClick={() => setSubject(subject === s ? null : s)}>
+          <button
+            key={s}
+            className={chip(subject === s)}
+            onClick={() => {
+              const nextSubject = subject === s ? null : s;
+              setSubject(nextSubject);
+              if (nextSubject) {
+                void trackEvent("category_filter", nextSubject, { category: nextSubject });
+              }
+            }}
+          >
             {sub(s)}{showSubjectCount ? <> <span className="latin text-[11px] opacity-60">{n(subjectCounts.get(s) ?? 0)}</span></> : null}
           </button>
         ))}
@@ -416,7 +487,7 @@ export default function Catalogue() {
         <div className="mt-10 rounded-xl border border-dashed border-line bg-card p-10 text-center text-muted">{t("noResults")}</div>
       )}
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-        {(books ?? []).map((b) => <BookCard key={b.id} book={b} />)}
+        {(displayBooks ?? []).map((b) => <BookCard key={b.id} book={b} />)}
         {!books && Array.from({ length: 10 }).map((_, i) => <div key={i} className="aspect-[3/5] animate-pulse rounded-lg bg-line/60" />)}
       </div>
 

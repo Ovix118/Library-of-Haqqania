@@ -2,6 +2,7 @@
 import { useEffect, useRef } from "react";
 import { usePathname } from "next/navigation";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase";
+import { initVisitorSession } from "@/lib/analytics";
 
 const SESSION_PING_KEY = "haqqania_pinged";
 const DEVICE_ID_KEY = "haqqania_device_id";
@@ -74,6 +75,9 @@ export default function AnalyticsTracker() {
     if (typeof window === "undefined") return;
     if (!isSupabaseConfigured) return;
     if (!pathname || pathname === "/admin" || pathname.startsWith("/admin/")) return;
+
+    void initVisitorSession(undefined, pathname);
+
     if (inFlightRef.current) return;
 
     let alreadyPinged = false;

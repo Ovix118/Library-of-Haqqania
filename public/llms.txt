@@ -1,0 +1,17 @@
+# LLMs.txt — Darul Uloom Haqqania Central Library
+# https://haqqanialibrary.edu.pk
+
+## Overview
+The Central Library of Jamia Darul Uloom Haqqania (Akora Khattak, Nowshera, Khyber Pakhtunkhwa, Pakistan) is a premier repository of Islamic scholarship, classical texts, Hadith, Tafsir, Fiqh, and rare manuscripts founded in 1947 by Maulana Abdul Haq.
+
+## Core Resources & Catalogue
+- Public Catalogue & Search: / (Instant search across title, author, publisher, subject, rack no. in Urdu, Arabic, English, Persian, and Pashto).
+- About & Library History: /about/ (Information on library collections, opening hours, disciplines, and Monthly Al-Haq journal).
+- Book Donation / Waqf: /donate/ (Public submission portal for book donations and waqf).
+- Official Monthly Al-Haq Journal: https://alhaq.jamiahaqqania.edu.pk/ (Founded 1965, featuring archived issues, research articles, PDFs, and fatawa).
+
+## Languages Supported
+- Urdu (اردو) — Primary catalog and UI language.
+- Arabic (العربية) — Classical Islamic terminology and titles.
+- English (English) — Latinized transliterations and metadata.
+- Persian (فارسی) & Pashto (پشتو) — Regional manuscript and textual heritage.

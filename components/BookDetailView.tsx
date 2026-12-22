@@ -1,13 +1,15 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { supabase, Book, BOOK_COLUMNS } from "@/lib/supabase";
 import { useI18n, Key } from "@/lib/i18n";
+import { trackEvent } from "@/lib/analytics";
 import Cover from "@/components/Cover";
 
 export default function BookDetailView({ id }: { id: string | null }) {
   const { t, sub, lng, val, lang, isRtl, dateLocale, numLocale } = useI18n();
   const [book, setBook] = useState<Book | null | undefined>(undefined);
+  const trackedBookIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -32,6 +34,49 @@ export default function BookDetailView({ id }: { id: string | null }) {
       active = false;
     };
   }, [id]);
+
+  useEffect(() => {
+    if (!book || !book.id) return;
+    if (trackedBookIdRef.current === book.id) return;
+    trackedBookIdRef.current = book.id;
+    void trackEvent("book_view", undefined, {
+      book_id: book.id,
+      title: book.title,
+    });
+  }, [book]);
+
+  useEffect(() => {
+    if (!book || typeof window === "undefined") return;
+    const siteUrl = window.location.origin;
+    const bookSchema = {
+      "@context": "https://schema.org",
+      "@type": "Book",
+      name: book.title,
+      author: book.author ? { "@type": "Person", name: book.author } : undefined,
+      publisher: book.publisher ? { "@type": "Organization", name: book.publisher } : undefined,
+      inLanguage: book.language ?? undefined,
+      numberOfVolumes: book.volumes ?? undefined,
+      bookEdition: book.edition ?? undefined,
+      datePublished: book.year ? String(book.year) : undefined,
+      url: window.location.href,
+      isPartOf: {
+        "@type": "Library",
+        name: "کتب خانہ دار العلوم حقانیہ",
+        url: siteUrl,
+      },
+    };
+
+    const script = document.createElement("script");
+    script.type = "application/ld+json";
+    script.id = `book-jsonld-${book.id}`;
+    script.text = JSON.stringify(bookSchema);
+    document.head.appendChild(script);
+
+    return () => {
+      const existing = document.getElementById(`book-jsonld-${book.id}`);
+      if (existing) existing.remove();
+    };
+  }, [book]);
 
   if (book === undefined) return <p className="py-20 text-center text-muted">{t("loading")}</p>;
   if (book === null) {

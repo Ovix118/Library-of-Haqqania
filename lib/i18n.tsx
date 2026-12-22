@@ -1,6 +1,7 @@
 "use client";
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
 import { SUBJECT_EN, LANGUAGE_EN, VALUE_EN } from "./supabase";
+import { trackEvent, updateVisitorLanguage } from "./analytics";
 
 export type Lang = "ur" | "ar" | "en";
 
@@ -1266,6 +1267,206 @@ const dict = {
     ar: "الإجراء",
     en: "Action",
   },
+  adminTabAnalytics: {
+    ur: "تجزیات",
+    ar: "التحليلات",
+    en: "Analytics",
+  },
+  siteAnalyticsTitle: {
+    ur: "کتب خانہ ویب سائٹ تجزیات",
+    ar: "تحليلات استخدام المكتبة",
+    en: "Library Usage Analytics",
+  },
+  siteAnalyticsSubtitle: {
+    ur: "رازداری کے تحفظ کے ساتھ زائرین، تلاش، دیکھی گئی کتابوں اور آلات کی تفصیلات",
+    ar: "إحصائيات الزوار والبحث والكتب الأكثر مشاهدة والأجهزة مع الحفاظ الكامل على الخصوصية",
+    en: "Privacy-friendly insights on visitors, search queries, popular books, languages, and devices",
+  },
+  siteAnalyticsRangeToday: {
+    ur: "آج",
+    ar: "اليوم",
+    en: "Today",
+  },
+  siteAnalyticsRange7d: {
+    ur: "گزشتہ 7 دن",
+    ar: "آخر 7 أيام",
+    en: "Last 7 Days",
+  },
+  siteAnalyticsRange30d: {
+    ur: "گزشتہ 30 دن",
+    ar: "آخر 30 يوماً",
+    en: "Last 30 Days",
+  },
+  siteAnalyticsRangeAll: {
+    ur: "مکمل ریکارڈ",
+    ar: "كل الوقت",
+    en: "All Time",
+  },
+  siteAnalyticsTotalVisitors: {
+    ur: "کل زائرین",
+    ar: "إجمالي الزوار",
+    en: "Total Visitors",
+  },
+  siteAnalyticsNewVisitors: {
+    ur: "نئے زائرین",
+    ar: "الزوار الجدد",
+    en: "New Visitors",
+  },
+  siteAnalyticsReturningVisitors: {
+    ur: "واپس آنے والے زائرین",
+    ar: "الزوار العائدون",
+    en: "Returning Visitors",
+  },
+  siteAnalyticsTotalSearches: {
+    ur: "کل تلاشیں",
+    ar: "إجمالي عمليات البحث",
+    en: "Total Searches",
+  },
+  siteAnalyticsAvgSearchesDay: {
+    ur: "اوسط تلاش فی دن",
+    ar: "معدل البحث يومياً",
+    en: "Avg Searches / Day",
+  },
+  siteAnalyticsTotalBookViews: {
+    ur: "کتابوں کے مشاہدات",
+    ar: "مشاهدات الكتب",
+    en: "Total Book Views",
+  },
+  siteAnalyticsDailyActivity: {
+    ur: "روزانہ سرگرمی (آمد و تلاش)",
+    ar: "النشاط اليومي (الزيارات والبحث)",
+    en: "Daily Activity",
+  },
+  siteAnalyticsVisitsLabel: {
+    ur: "آمد",
+    ar: "الزيارات",
+    en: "Visits",
+  },
+  siteAnalyticsSearchesLabel: {
+    ur: "تلاش",
+    ar: "البحث",
+    en: "Searches",
+  },
+  siteAnalyticsTopQueries: {
+    ur: "اہم تلاش کردہ الفاظ",
+    ar: "أكثر عبارات البحث طلباً",
+    en: "Top Search Queries",
+  },
+  siteAnalyticsAllQueries: {
+    ur: "تمام",
+    ar: "الكل",
+    en: "All",
+  },
+  siteAnalyticsZeroResultsOnly: {
+    ur: "بغیر نتیجہ تلاش",
+    ar: "بحث بلا نتائج",
+    en: "Zero-Result Only",
+  },
+  siteAnalyticsZeroResultBadge: {
+    ur: "کوئی کتاب نہیں ملی",
+    ar: "لا توجد نتائج",
+    en: "0 results",
+  },
+  siteAnalyticsMissingHint: {
+    ur: "نارنجی/سرخ نشان زدہ تلاشوں پر کتابیں موجود نہیں تھیں — کتب خانے میں اضافے کے لیے مفید",
+    ar: "العبارات المميزة باللون الأحمر لم تُرجع نتائج — تساعد في معرفة الكتب المطلوبة غير المتوفرة",
+    en: "Highlighted queries returned 0 results — useful for spotting missing books",
+  },
+  siteAnalyticsMostViewedBooks: {
+    ur: "سب سے زیادہ دیکھی گئی کتابیں",
+    ar: "الكتب الأكثر مشاهدة",
+    en: "Most Viewed Books",
+  },
+  siteAnalyticsViewsUnit: {
+    ur: "مرتبہ",
+    ar: "مشاهدة",
+    en: "views",
+  },
+  siteAnalyticsTimesUnit: {
+    ur: "بار",
+    ar: "مرة",
+    en: "searches",
+  },
+  siteAnalyticsLanguageBreakdown: {
+    ur: "زبانوں کی تقسیم",
+    ar: "التوزيع حسب اللغة",
+    en: "Language Breakdown",
+  },
+  siteAnalyticsDeviceBreakdown: {
+    ur: "آلات کی تقسیم",
+    ar: "التوزيع حسب الجهاز",
+    en: "Device Breakdown",
+  },
+  siteAnalyticsDeviceMobile: {
+    ur: "موبائل",
+    ar: "هاتف محمول",
+    en: "Mobile",
+  },
+  siteAnalyticsDeviceDesktop: {
+    ur: "کمپیوٹر / ڈیسک ٹاپ",
+    ar: "حاسوب مكتبي",
+    en: "Desktop",
+  },
+  siteAnalyticsDeviceTablet: {
+    ur: "ٹیبلٹ",
+    ar: "جهاز لوحي",
+    en: "Tablet",
+  },
+  siteAnalyticsNoEvents: {
+    ur: "اس مدت میں کوئی ریکارڈ نہیں ملا",
+    ar: "لا توجد بيانات مسجلة في هذه الفترة",
+    en: "No analytics data recorded in this range yet",
+  },
+  siteAnalyticsNoZeroQueries: {
+    ur: "اس مدت میں بغیر نتیجہ کوئی تلاش نہیں ہوئی",
+    ar: "لا توجد عمليات بحث بلا نتائج في هذه الفترة",
+    en: "No zero-result searches in this period",
+  },
+  siteAnalyticsLoadErr: {
+    ur: "تجزیات لوڈ کرنے میں مسئلہ پیش آیا",
+    ar: "تعذر تحميل بيانات التحليلات",
+    en: "Could not load analytics data",
+  },
+  siteAnalyticsUniquePerDayHint: {
+    ur: "یومیہ سیشن اور تلاشوں کا گراف",
+    ar: "مخطط الزيارات وعمليات البحث اليومية",
+    en: "Daily visits and search events",
+  },
+  siteAnalyticsPlatformBreakdown: {
+    ur: "پلیٹ فارم اور آپریٹنگ سسٹم کی تقسیم",
+    ar: "التوزيع حسب المنصة ونظام التشغيل",
+    en: "Platform & OS Breakdown",
+  },
+  siteAnalyticsPlatformAndroidApp: {
+    ur: "اینڈرائیڈ ایپ / APK",
+    ar: "تطبيق أندرويد / APK",
+    en: "Android App / APK",
+  },
+  siteAnalyticsPlatformAndroidWeb: {
+    ur: "اینڈرائیڈ ویب",
+    ar: "متصفح أندرويد",
+    en: "Android Web",
+  },
+  siteAnalyticsPlatformAppleIos: {
+    ur: "ایپل / iOS",
+    ar: "أبل / iOS",
+    en: "Apple / iOS",
+  },
+  siteAnalyticsPlatformIosHomeApp: {
+    ur: "ہوم اسکرین ایپ",
+    ar: "تطبيق الشاشة الرئيسية",
+    en: "Home Screen app",
+  },
+  siteAnalyticsPlatformDesktopWeb: {
+    ur: "ڈیسک ٹاپ ویب",
+    ar: "متصفح الحاسوب",
+    en: "Desktop Web",
+  },
+  siteAnalyticsOsBreakdownLabel: {
+    ur: "آپریٹنگ سسٹم",
+    ar: "أنظمة التشغيل",
+    en: "Operating Systems",
+  },
 } as const;
 
 export type Key = keyof typeof dict;
@@ -1298,6 +1499,10 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, [lang]);
 
   const setLang = (l: Lang) => {
+    if (l !== lang) {
+      void trackEvent("language_switch", l, { from: lang, to: l });
+      void updateVisitorLanguage(l);
+    }
     setLangState(l);
     try {
       localStorage.setItem("lang", l);
