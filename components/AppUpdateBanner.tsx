@@ -17,31 +17,10 @@ export default function AppUpdateBanner() {
   useEffect(() => {
     if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
 
-    // In development mode, unregister any previously installed SW and clear old caches
-    // so Next.js dev chunks are never served stale (preventing hydration mismatches).
-    if (process.env.NODE_ENV !== "production") {
-      navigator.serviceWorker
-        .getRegistrations()
-        .then((regs) => Promise.all(regs.map((r) => r.unregister())))
-        .catch(() => {});
-      if ("caches" in window) {
-        caches
-          .keys()
-          .then((keys) =>
-            Promise.all(
-              keys
-                .filter((k) => k.startsWith("haqqania-"))
-                .map((k) => caches.delete(k))
-            )
-          )
-          .catch(() => {});
-      }
-      return;
-    }
-
     let cancelled = false;
     let intervalId: ReturnType<typeof setInterval> | null = null;
     let activeReg: ServiceWorkerRegistration | null = null;
+    const hadController = Boolean(navigator.serviceWorker.controller);
 
     const markUpdateReady = (worker: ServiceWorker | null) => {
       if (cancelled || !worker) return;
@@ -76,7 +55,7 @@ export default function AppUpdateBanner() {
     };
 
     const onControllerChange = () => {
-      if (reloadingRef.current) return;
+      if (!hadController || reloadingRef.current) return;
       reloadingRef.current = true;
       window.location.reload();
     };
