@@ -9,6 +9,8 @@ export default function manifest(): MetadataRoute.Manifest {
       "Search the Darul Uloom Haqqania Central Library catalogue (Akora Khattak) and check live book availability.",
     start_url: "/",
     scope: "/",
+    dir: "rtl",
+    lang: "ur",
     display: "standalone",
     orientation: "portrait-primary",
     categories: ["books", "education"],

@@ -1,6 +1,7 @@
-const STATIC_CACHE = "haqqania-static-v6";
-const RUNTIME_CACHE = "haqqania-runtime-v6";
-const PRECACHE_ASSETS = [
+const STATIC_CACHE = "haqqania-static-v7";
+const RUNTIME_CACHE = "haqqania-runtime-v7";
+const APP_SHELL_ASSETS = [
+  "/",
   "/favicon.ico",
   "/icons/icon-192x192.png",
   "/icons/icon-512x512.png",
@@ -15,7 +16,7 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     caches
       .open(STATIC_CACHE)
-      .then((cache) => cache.addAll(PRECACHE_ASSETS))
+      .then((cache) => cache.addAll(APP_SHELL_ASSETS))
       .catch(() => {})
   );
 });
@@ -55,9 +56,10 @@ function isExcludedRequest(request, url) {
     return true;
   }
 
-  // Never cache internal API routes, admin routes, SW/manifest, Digital Asset Links, or dev/HMR endpoints
+  // Never cache internal API, auth, admin, SW/manifest, Digital Asset Links, or dev/HMR endpoints
   if (url.origin === self.location.origin) {
     if (url.pathname === "/api" || url.pathname.startsWith("/api/")) return true;
+    if (url.pathname === "/auth" || url.pathname.startsWith("/auth/")) return true;
     if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) return true;
     if (url.pathname === "/sw.js") return true;
     if (url.pathname === "/manifest.json" || url.pathname === "/manifest.webmanifest") return true;
@@ -67,13 +69,13 @@ function isExcludedRequest(request, url) {
     if (url.pathname.startsWith("/_next/data/")) return true;
   }
 
-  // Never cache ANY Supabase requests (Auth, REST/PostgREST, RPC, Realtime, Storage, Edge Functions)
+  // Never cache ANY Supabase or Auth/REST requests (Auth, PostgREST, RPC, Realtime, Storage, Edge Functions)
   if (
     url.hostname === "supabase.co" ||
     url.hostname.endsWith(".supabase.co") ||
     url.hostname.endsWith(".supabase.in") ||
     url.hostname.includes("supabase") ||
-    url.pathname.startsWith("/auth/v1/") ||
+    url.pathname.startsWith("/auth/") ||
     url.pathname.startsWith("/rest/v1/") ||
     url.pathname.startsWith("/storage/v1/") ||
     url.pathname.startsWith("/realtime/v1/") ||
@@ -86,12 +88,13 @@ function isExcludedRequest(request, url) {
 }
 
 // Cache-first for immutable hashed Next.js static bundles, icons, screenshots, images & fonts
-function isCacheFirstAsset(url) {
+function isStaticAsset(url) {
   if (url.origin === self.location.origin) {
     if (url.pathname.startsWith("/_next/static/")) return true;
     if (url.pathname.startsWith("/icons/")) return true;
     if (url.pathname.startsWith("/screenshots/")) return true;
-    if (/\.(?:woff2?|ttf|otf|png|jpg|jpeg|webp|svg|ico)$/i.test(url.pathname)) {
+    if (url.pathname.startsWith("/assets/")) return true;
+    if (/\.(?:css|js|mjs|woff2?|ttf|otf|png|jpg|jpeg|webp|svg|ico)$/i.test(url.pathname)) {
       return true;
     }
   }
@@ -112,7 +115,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 1. Navigation / HTML requests: strict Network-First so users always get the latest release online
+  // 1. App shell navigation requests: strict Network-First so live catalog stays fresh, with offline shell fallback
   if (request.mode === "navigate" || request.headers.get("accept")?.includes("text/html")) {
     event.respondWith(
       fetch(request, { cache: "no-cache" })
@@ -137,8 +140,8 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 2. Static bundles, icons, screenshots, images & fonts: Cache-first with background refresh
-  if (isCacheFirstAsset(url)) {
+  // 2. Static assets only (hashed Next.js bundles, CSS/JS, icons, screenshots, fonts): Cache-first with background refresh
+  if (isStaticAsset(url)) {
     event.respondWith(
       caches.open(STATIC_CACHE).then(async (cache) => {
         const cached = await cache.match(request);
@@ -152,29 +155,6 @@ self.addEventListener("fetch", (event) => {
           .catch(() => cached);
         return cached || networkPromise;
       })
-    );
-    return;
-  }
-
-  // 3. Other same-origin static assets (CSS/JS): Network-first with offline cache fallback
-  if (url.origin === self.location.origin) {
-    event.respondWith(
-      fetch(request)
-        .then((res) => {
-          if (res && res.status === 200 && res.type === "basic") {
-            const copy = res.clone();
-            caches
-              .open(RUNTIME_CACHE)
-              .then((cache) => cache.put(request, copy))
-              .catch(() => {});
-          }
-          return res;
-        })
-        .catch(async () => {
-          const cached = await caches.match(request);
-          if (cached) return cached;
-          return new Response("", { status: 503, statusText: "Offline" });
-        })
     );
   }
 });
