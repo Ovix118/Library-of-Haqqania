@@ -1,6 +1,7 @@
 const STATIC_CACHE = "haqqania-static-v6";
 const RUNTIME_CACHE = "haqqania-runtime-v6";
 const PRECACHE_ASSETS = [
+  "/favicon.ico",
   "/icons/icon-192x192.png",
   "/icons/icon-512x512.png",
   "/icons/icon-maskable-512x512.png",
