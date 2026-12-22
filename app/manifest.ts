@@ -10,6 +10,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     display: "standalone",
+    orientation: "portrait-primary",
+    categories: ["books", "education"],
     background_color: "#FDFBF7",
     theme_color: "#134E3A",
     icons: [
@@ -30,6 +32,22 @@ export default function manifest(): MetadataRoute.Manifest {
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",
+      },
+    ],
+    screenshots: [
+      {
+        src: "/screenshots/desktop-catalog.png",
+        sizes: "1280x720",
+        type: "image/png",
+        form_factor: "wide",
+        label: "Darul Uloom Haqqania Digital Library desktop catalogue",
+      },
+      {
+        src: "/screenshots/mobile-catalog.png",
+        sizes: "720x1280",
+        type: "image/png",
+        form_factor: "narrow",
+        label: "Darul Uloom Haqqania Digital Library mobile catalogue",
       },
     ],
   };

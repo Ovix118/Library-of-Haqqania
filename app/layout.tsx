@@ -7,6 +7,7 @@ import Footer from "@/components/Footer";
 import AppUpdateBanner from "@/components/AppUpdateBanner";
 import OpeningSplash from "@/components/OpeningSplash";
 import AnalyticsTracker from "@/components/AnalyticsTracker";
+import ServiceWorkerRegister from "@/components/ServiceWorkerRegister";
 import { OfflineNotice } from "@/components/PWAInstallButton";
 
 const nastaliq = Noto_Nastaliq_Urdu({ subsets: ["arabic"], weight: ["400", "700"], variable: "--font-nastaliq-v", display: "swap" });
@@ -63,6 +64,21 @@ export const metadata: Metadata = {
       "max-image-preview": "large",
       "max-snippet": -1,
     },
+  },
+  manifest: "/manifest.webmanifest",
+  icons: {
+    icon: [
+      { url: "/icon.svg", type: "image/svg+xml" },
+      { url: "/icons/icon-192x192.png", sizes: "192x192", type: "image/png" },
+    ],
+    apple: [
+      { url: "/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: "default",
+    title: "Haqqania Library",
   },
   verification: {
     google: process.env.GOOGLE_SITE_VERIFICATION || undefined,
@@ -164,6 +180,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <I18nProvider>
           <OpeningSplash />
           <AnalyticsTracker />
+          <ServiceWorkerRegister />
           <AppUpdateBanner />
           <Header />
           <main className="mx-auto w-full max-w-6xl flex-1 px-4 pb-16">{children}</main>

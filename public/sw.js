@@ -1,10 +1,13 @@
-const STATIC_CACHE = "haqqania-static-v5";
-const RUNTIME_CACHE = "haqqania-runtime-v5";
+const STATIC_CACHE = "haqqania-static-v6";
+const RUNTIME_CACHE = "haqqania-runtime-v6";
 const PRECACHE_ASSETS = [
   "/icons/icon-192x192.png",
   "/icons/icon-512x512.png",
+  "/icons/icon-maskable-512x512.png",
   "/apple-touch-icon.png",
   "/icon.svg",
+  "/screenshots/desktop-catalog.png",
+  "/screenshots/mobile-catalog.png",
 ];
 
 self.addEventListener("install", (event) => {
@@ -41,21 +44,39 @@ function isExcludedRequest(request, url) {
   if (request.method !== "GET") return true;
   if (url.protocol !== "http:" && url.protocol !== "https:") return true;
 
+  // Never cache authenticated requests or requests carrying API keys
+  if (request.headers.has("authorization") || request.headers.has("apikey")) {
+    return true;
+  }
+
+  // Never cache Next.js App Router RSC / dynamic data payloads
+  if (request.headers.get("rsc") === "1" || url.searchParams.has("_rsc")) {
+    return true;
+  }
+
   // Never cache internal API routes, admin routes, SW/manifest, Digital Asset Links, or dev/HMR endpoints
   if (url.origin === self.location.origin) {
-    if (url.pathname.startsWith("/api/")) return true;
+    if (url.pathname === "/api" || url.pathname.startsWith("/api/")) return true;
     if (url.pathname === "/admin" || url.pathname.startsWith("/admin/")) return true;
     if (url.pathname === "/sw.js") return true;
     if (url.pathname === "/manifest.json" || url.pathname === "/manifest.webmanifest") return true;
     if (url.pathname.startsWith("/.well-known/")) return true;
     if (url.pathname.startsWith("/_next/webpack-hmr")) return true;
     if (url.pathname.startsWith("/_next/static/development/")) return true;
+    if (url.pathname.startsWith("/_next/data/")) return true;
   }
 
-  // Never cache ANY Supabase requests (Auth, REST/PostgREST, RPC, Realtime, Storage)
+  // Never cache ANY Supabase requests (Auth, REST/PostgREST, RPC, Realtime, Storage, Edge Functions)
   if (
+    url.hostname === "supabase.co" ||
     url.hostname.endsWith(".supabase.co") ||
-    url.hostname.endsWith(".supabase.in")
+    url.hostname.endsWith(".supabase.in") ||
+    url.hostname.includes("supabase") ||
+    url.pathname.startsWith("/auth/v1/") ||
+    url.pathname.startsWith("/rest/v1/") ||
+    url.pathname.startsWith("/storage/v1/") ||
+    url.pathname.startsWith("/realtime/v1/") ||
+    url.pathname.startsWith("/functions/v1/")
   ) {
     return true;
   }
@@ -63,10 +84,12 @@ function isExcludedRequest(request, url) {
   return false;
 }
 
-// Cache-first ONLY for immutable media/icons/fonts (never HTML, JS, CSS, or API data)
+// Cache-first for immutable hashed Next.js static bundles, icons, screenshots, images & fonts
 function isCacheFirstAsset(url) {
   if (url.origin === self.location.origin) {
+    if (url.pathname.startsWith("/_next/static/")) return true;
     if (url.pathname.startsWith("/icons/")) return true;
+    if (url.pathname.startsWith("/screenshots/")) return true;
     if (/\.(?:woff2?|ttf|otf|png|jpg|jpeg|webp|svg|ico)$/i.test(url.pathname)) {
       return true;
     }
@@ -113,7 +136,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 2. Icons, images & fonts: Cache-first with background refresh
+  // 2. Static bundles, icons, screenshots, images & fonts: Cache-first with background refresh
   if (isCacheFirstAsset(url)) {
     event.respondWith(
       caches.open(STATIC_CACHE).then(async (cache) => {
@@ -132,7 +155,7 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // 3. Same-origin JS/CSS bundles: Network-first with offline cache fallback
+  // 3. Other same-origin static assets (CSS/JS): Network-first with offline cache fallback
   if (url.origin === self.location.origin) {
     event.respondWith(
       fetch(request)
