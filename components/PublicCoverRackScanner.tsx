@@ -1,8 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { supabase, Book, BOOK_COLUMNS } from "@/lib/supabase";
 import { useI18n } from "@/lib/i18n";
+import { inferBookLanguage, saveOcrBookDraft } from "@/lib/ocr-draft";
 
 type ExtractedCoverData = {
   title: string | null;
@@ -11,18 +13,19 @@ type ExtractedCoverData = {
   subject: string | null;
   volumes: string | null;
   print_type: string | null;
+  language?: string | null;
 };
 
 type ScanModalState =
   | { kind: "closed" }
   | { kind: "scanning"; previewUrl: string | null }
   | { kind: "matched"; previewUrl: string | null; extracted: ExtractedCoverData; matches: Book[] }
-  | { kind: "nomatch"; previewUrl: string | null; extracted: ExtractedCoverData }
+  | { kind: "nomatch"; previewUrl: string | null; coverDataUrl: string | null; extracted: ExtractedCoverData }
   | { kind: "error"; previewUrl: string | null; message: string };
 
 async function compressCoverToJpeg(
   file: File
-): Promise<{ base64: string; previewUrl: string }> {
+): Promise<{ base64: string; previewUrl: string; coverDataUrl: string }> {
   const objectUrl = URL.createObjectURL(file);
   try {
     const img = await new Promise<HTMLImageElement>((resolve, reject) => {
@@ -47,6 +50,23 @@ async function compressCoverToJpeg(
     const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
     const base64 = dataUrl.replace(/^data:image\/jpeg;base64,/, "");
 
+    // Create a compact preview data URL safe for sessionStorage draft transfer
+    const draftMaxWidth = 640;
+    const draftScale = img.naturalWidth > draftMaxWidth ? draftMaxWidth / img.naturalWidth : 1;
+    const draftW = Math.max(1, Math.round(img.naturalWidth * draftScale));
+    const draftH = Math.max(1, Math.round(img.naturalHeight * draftScale));
+    let coverDataUrl = dataUrl;
+    if (draftW < targetW || draftH < targetH) {
+      const draftCanvas = document.createElement("canvas");
+      draftCanvas.width = draftW;
+      draftCanvas.height = draftH;
+      const draftCtx = draftCanvas.getContext("2d");
+      if (draftCtx) {
+        draftCtx.drawImage(img, 0, 0, draftW, draftH);
+        coverDataUrl = draftCanvas.toDataURL("image/jpeg", 0.76);
+      }
+    }
+
     const blob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob(
         (b) => (b ? resolve(b) : reject(new Error("Could not encode JPEG."))),
@@ -55,7 +75,7 @@ async function compressCoverToJpeg(
       );
     });
     const previewUrl = URL.createObjectURL(blob);
-    return { base64, previewUrl };
+    return { base64, previewUrl, coverDataUrl };
   } finally {
     URL.revokeObjectURL(objectUrl);
   }
@@ -226,6 +246,7 @@ export default function PublicCoverRackScanner({
   onSearchManually: (queryText: string) => void;
 }) {
   const { t, lang, numLocale } = useI18n();
+  const router = useRouter();
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [modal, setModal] = useState<ScanModalState>({ kind: "closed" });
   const previewRef = useRef<string | null>(null);
@@ -340,6 +361,7 @@ export default function PublicCoverRackScanner({
         setModal({
           kind: "nomatch",
           previewUrl: compressed.previewUrl,
+          coverDataUrl: compressed.coverDataUrl,
           extracted,
         });
       }
@@ -557,17 +579,34 @@ export default function PublicCoverRackScanner({
                 <h2 className="nastaliq text-lg font-bold text-green-900">
                   {t("publicScanNoMatchTitle")}
                 </h2>
-                {modal.extracted.title && (
-                  <div className="mt-3 rounded-xl border border-gold/50 bg-gold-soft/45 p-3">
-                    <p className="text-xs font-semibold text-muted">{t("publicScanDetectedTitle")}</p>
-                    <p dir="auto" className="naskh mt-0.5 text-base font-bold text-green-900">
-                      {modal.extracted.title}
-                    </p>
-                    {modal.extracted.author && (
-                      <p dir="auto" className="mt-0.5 text-xs text-ink/80">
-                        {modal.extracted.author}
-                      </p>
+                {(modal.extracted.title || modal.extracted.author || modal.extracted.publisher || modal.previewUrl) && (
+                  <div className="mt-3 flex items-start gap-3 rounded-xl border border-gold/50 bg-gold-soft/45 p-3">
+                    {modal.previewUrl && (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={modal.previewUrl}
+                        alt={modal.extracted.title || t("publicScanModalTitle")}
+                        className="h-16 w-12 shrink-0 rounded-lg border border-gold/40 object-cover"
+                      />
                     )}
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold text-muted">{t("publicScanDetectedTitle")}</p>
+                      {modal.extracted.title && (
+                        <p dir="auto" className="naskh mt-0.5 text-base font-bold text-green-900">
+                          {modal.extracted.title}
+                        </p>
+                      )}
+                      {modal.extracted.author && (
+                        <p dir="auto" className="mt-0.5 text-xs text-ink/85">
+                          {modal.extracted.author}
+                        </p>
+                      )}
+                      {modal.extracted.publisher && (
+                        <p dir="auto" className="mt-0.5 text-xs text-muted">
+                          {t("publicScanDetectedPublisher")}: {modal.extracted.publisher}
+                        </p>
+                      )}
+                    </div>
                   </div>
                 )}
                 <p className="mt-3 text-sm leading-relaxed text-muted">
@@ -578,18 +617,52 @@ export default function PublicCoverRackScanner({
                   <button
                     type="button"
                     onClick={() => {
+                      const detectedLanguage = inferBookLanguage({
+                        language: modal.extracted.language,
+                        title: modal.extracted.title,
+                        author: modal.extracted.author,
+                        publisher: modal.extracted.publisher,
+                      });
+                      saveOcrBookDraft({
+                        title: modal.extracted.title,
+                        author: modal.extracted.author,
+                        publisher: modal.extracted.publisher,
+                        language: detectedLanguage,
+                        coverDataUrl: modal.coverDataUrl,
+                        createdAt: Date.now(),
+                      });
+                      closeModal();
+                      router.push("/admin/?from=cover-ocr");
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-gold bg-[#134E3A] px-4 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-green-900"
+                  >
+                    <svg
+                      className="h-4 w-4 text-gold"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="2.4"
+                      aria-hidden="true"
+                    >
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14M5 12h14" />
+                    </svg>
+                    <span>{t("publicScanAddBook")}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
                       const fallbackQuery = (modal.extracted.title || modal.extracted.author || "").trim();
                       closeModal();
                       if (fallbackQuery) onSearchManually(fallbackQuery);
                     }}
-                    className="rounded-lg bg-green-800 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-green-900"
+                    className="rounded-lg border border-green-800 bg-card px-4 py-2.5 text-sm font-semibold text-green-900 transition hover:bg-gold-soft/45"
                   >
                     {t("publicScanSearchManually")}
                   </button>
                   <button
                     type="button"
                     onClick={triggerCamera}
-                    className="rounded-lg border border-green-800 bg-card px-4 py-2.5 text-sm font-semibold text-green-900 transition hover:bg-gold-soft/50"
+                    className="rounded-lg border border-line bg-paper px-4 py-2.5 text-sm font-medium text-muted transition hover:bg-gold-soft/35 hover:text-green-900"
                   >
                     {t("publicScanAnother")}
                   </button>

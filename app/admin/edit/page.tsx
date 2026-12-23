@@ -7,6 +7,7 @@ import AdminGate from "@/components/AdminGate";
 import Cover from "@/components/Cover";
 import SubjectField from "@/components/SubjectField";
 import BookCoverScanner, { ExtractedCoverData } from "@/components/BookCoverScanner";
+import { clearOcrBookDraft, readOcrBookDraft } from "@/lib/ocr-draft";
 
 const ORDINAL_VOLUMES: [RegExp, number][] = [
   [/(?:اول|أول|الأول|پہلی|\bfirst\b|\bvol\.?\s*1\b)/i, 1],
@@ -82,11 +83,33 @@ function Editor() {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [hasOcrDraft, setHasOcrDraft] = useState(false);
+  const [ocrCoverPreviewUrl, setOcrCoverPreviewUrl] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     if (!id) {
-      setF((prev) => (prev.date_added ? prev : { ...prev, date_added: new Date().toISOString().slice(0, 10) }));
+      const draft = readOcrBookDraft();
+      const today = new Date().toISOString().slice(0, 10);
+      if (draft) {
+        setHasOcrDraft(true);
+        setOcrCoverPreviewUrl(draft.coverDataUrl ?? null);
+        setF((prev) => ({
+          ...prev,
+          title: prev.title || draft.title || "",
+          author: prev.author || draft.author || "",
+          publisher: prev.publisher || draft.publisher || "",
+          language: prev.language ?? draft.language ?? null,
+          shelf: "",
+          subject: null,
+          copies_total: null,
+          copies_available: null,
+          notes: "",
+          date_added: prev.date_added || today,
+        }));
+      } else {
+        setF((prev) => (prev.date_added ? prev : { ...prev, date_added: today }));
+      }
       return;
     }
     (async () => {
@@ -111,6 +134,16 @@ function Editor() {
 
   const set = <K extends keyof Form>(k: K, v: Form[K]) => setF((p) => ({ ...p, [k]: v }));
 
+  const clearDraft = () => {
+    clearOcrBookDraft();
+    setHasOcrDraft(false);
+    setOcrCoverPreviewUrl(null);
+    setF({
+      ...createEmptyForm(),
+      date_added: new Date().toISOString().slice(0, 10),
+    });
+  };
+
   const upload = async (file?: File) => {
     if (!file) return;
     setUploading(true); setErr("");
@@ -119,6 +152,7 @@ function Editor() {
       const path = `${crypto.randomUUID()}.jpg`;
       const { error } = await supabase.storage.from("covers").upload(path, blob, { contentType: "image/jpeg" });
       if (error) throw error;
+      setOcrCoverPreviewUrl(null);
       set("cover_url", supabase.storage.from("covers").getPublicUrl(path).data.publicUrl);
     } catch (e) { setErr(String((e as Error).message ?? e)); }
     setUploading(false);
@@ -173,11 +207,29 @@ function Editor() {
       ) as Form;
       clean.copies_total = safeTotal;
       clean.copies_available = safeAvail;
+
+      // Upload scanned OCR cover preview if present and user did not upload/remove cover
+      if (!clean.cover_url && ocrCoverPreviewUrl) {
+        const res = await fetch(ocrCoverPreviewUrl);
+        const blob = await res.blob();
+        const path = `${crypto.randomUUID()}.jpg`;
+        const { error: uploadErr } = await supabase.storage
+          .from("covers")
+          .upload(path, blob, { contentType: "image/jpeg" });
+        if (uploadErr) {
+          return setErr(uploadErr.message);
+        }
+        clean.cover_url = supabase.storage.from("covers").getPublicUrl(path).data.publicUrl;
+      }
+
       const { error } = id ? await supabase.from("books").update(clean).eq("id", id) : await supabase.from("books").insert(clean);
       if (error) {
         if (error.message.includes("pdf_url_https")) return setErr(t("badLink"));
         if (error.message.includes("books_serial_unique")) return setErr(t("serialTaken"));
         return setErr(error.message);
+      }
+      if (!id) {
+        clearOcrBookDraft();
       }
       router.push("/admin/");
     } catch (saveErr) {
@@ -247,6 +299,21 @@ function Editor() {
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h1 className="nastaliq text-xl font-bold text-green-900">{id ? t("editBook") : t("newBook")}</h1>
       </div>
+      {!id && hasOcrDraft && (
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gold/60 bg-gold-soft/45 px-4 py-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-sm font-bold text-green-900">{t("ocrDraftBannerTitle")}</p>
+            <p className="mt-0.5 text-xs text-ink/80">{t("ocrDraftBannerDesc")}</p>
+          </div>
+          <button
+            type="button"
+            onClick={clearDraft}
+            className="shrink-0 rounded-lg border border-green-800 bg-card px-3 py-1.5 text-xs font-semibold text-green-900 transition hover:bg-paper"
+          >
+            {t("ocrDraftClear")}
+          </button>
+        </div>
+      )}
       {!id && (
         <BookCoverScanner
           onExtracted={applyScannedCover}
@@ -257,13 +324,35 @@ function Editor() {
       )}
       <div className="grid gap-6 md:grid-cols-[200px_1fr]">
         <div>
-          <div className="mx-auto w-40 md:w-full"><Cover book={{ ...f, title: f.title || "—" }} /></div>
+          <div className="mx-auto w-40 md:w-full">
+            {!f.cover_url && ocrCoverPreviewUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={ocrCoverPreviewUrl}
+                alt={f.title || "—"}
+                className="aspect-[3/4] w-full rounded-md object-cover shadow-sm"
+              />
+            ) : (
+              <Cover book={{ ...f, title: f.title || "—" }} />
+            )}
+          </div>
           <label className="mt-3 block cursor-pointer rounded-lg border border-dashed border-green-700 px-3 py-2.5 text-center text-sm text-green-800">
             {uploading ? t("loading") : t("cover")}
             <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
           </label>
           <p className="mt-1 text-center text-[11px] text-muted">{t("coverHelp")}</p>
-          {f.cover_url && <button type="button" onClick={() => set("cover_url", null)} className="mt-2 w-full text-xs text-no">{t("removeCover")}</button>}
+          {(f.cover_url || ocrCoverPreviewUrl) && (
+            <button
+              type="button"
+              onClick={() => {
+                set("cover_url", null);
+                setOcrCoverPreviewUrl(null);
+              }}
+              className="mt-2 w-full text-xs text-no"
+            >
+              {t("removeCover")}
+            </button>
+          )}
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
           <fieldset className="grid gap-4 rounded-xl border border-gold/50 bg-gold-soft/30 p-3 sm:col-span-2 sm:grid-cols-3">

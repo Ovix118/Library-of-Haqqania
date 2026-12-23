@@ -1527,6 +1527,31 @@ const dict = {
     ar: "أقرب الكتب المطابقة",
     en: "Top matching books",
   },
+  publicScanAddBook: {
+    ur: "کتاب شامل کریں",
+    ar: "إضافة الكتاب",
+    en: "Add Book",
+  },
+  publicScanDetectedPublisher: {
+    ur: "ناشر",
+    ar: "الناشر",
+    en: "Publisher",
+  },
+  ocrDraftBannerTitle: {
+    ur: "سرورق اسکین سے تفصیلات خودکار پُر کی گئی ہیں",
+    ar: "تمت تعبئة الحقول تلقائياً من مسح الغلاف",
+    en: "Fields pre-filled from cover scan",
+  },
+  ocrDraftBannerDesc: {
+    ur: "براہِ کرم الماری نمبر، فن، نسخوں کی تعداد اور دیگر تفصیلات چیک کر کے محفوظ کریں۔",
+    ar: "يرجى مراجعة رقم الرف والتصنيف وعدد النسخ والملاحظات ثم الحفظ.",
+    en: "Please check and enter rack number, subject, copies, and notes before saving.",
+  },
+  ocrDraftClear: {
+    ur: "ڈرافٹ صاف کریں",
+    ar: "مسح المسودة",
+    en: "Clear Draft",
+  },
 } as const;
 
 export type Key = keyof typeof dict;

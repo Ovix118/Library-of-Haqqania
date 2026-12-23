@@ -1,6 +1,7 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { supabase, Book, BOOK_COLUMNS } from "@/lib/supabase";
 import { useI18n } from "@/lib/i18n";
 import AdminGate from "@/components/AdminGate";
@@ -11,6 +12,9 @@ const PAGE = 50;
 
 function Manage() {
   const { t, sub, numLocale } = useI18n();
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const fromCoverOcr = searchParams.get("from") === "cover-ocr";
   const [q, setQ] = useState("");
   const [books, setBooks] = useState<Book[] | null>(null);
   const [total, setTotal] = useState(0);
@@ -19,6 +23,12 @@ function Manage() {
   const [confirmDelId, setConfirmDelId] = useState<string | null>(null);
   const [actionErr, setActionErr] = useState("");
   const reqId = useRef(0);
+
+  useEffect(() => {
+    if (fromCoverOcr) {
+      router.replace("/admin/edit/?from=cover-ocr");
+    }
+  }, [fromCoverOcr, router]);
 
   const fetchPage = async (offset: number): Promise<{ page: Page; error: string | null }> => {
     const trimmed = q.trim();
@@ -64,6 +74,7 @@ function Manage() {
   };
 
   useEffect(() => {
+    if (fromCoverOcr) return;
     const id = ++reqId.current;
     const tm = setTimeout(async () => {
       try {
@@ -82,7 +93,7 @@ function Manage() {
     }, q ? 250 : 0);
     return () => clearTimeout(tm);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q]);
+  }, [q, fromCoverOcr]);
 
   const loadMore = async () => {
     if (!books) return;
@@ -174,6 +185,10 @@ function Manage() {
       setSaving(false);
     }
   };
+
+  if (fromCoverOcr) {
+    return <p className="py-20 text-center text-muted">{t("loading")}</p>;
+  }
 
   return (
     <>
@@ -287,5 +302,11 @@ function Manage() {
 }
 
 export default function Page() {
-  return <AdminGate><Manage /></AdminGate>;
+  return (
+    <AdminGate>
+      <Suspense>
+        <Manage />
+      </Suspense>
+    </AdminGate>
+  );
 }
