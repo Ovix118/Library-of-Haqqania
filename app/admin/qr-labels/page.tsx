@@ -259,9 +259,11 @@ function QrLabelPrintStudio() {
 
         {/* Filter Row: Rack Dropdown + Search */}
         <div className="mt-5 grid gap-3 sm:grid-cols-[220px_1fr]">
-          <label className="block text-xs font-semibold text-ink">
+          <label htmlFor="qr-rack-filter" className="block text-xs font-semibold text-ink">
             {t("qrFilterRackLabel")}
             <select
+              id="qr-rack-filter"
+              name="qr-rack-filter"
               value={rackFilter}
               onChange={(e) => setRackFilter(e.target.value)}
               aria-label={t("qrFilterRackLabel")}
@@ -276,9 +278,11 @@ function QrLabelPrintStudio() {
             </select>
           </label>
 
-          <label className="block text-xs font-semibold text-ink">
+          <label htmlFor="qr-book-search" className="block text-xs font-semibold text-ink">
             {t("qrBookPickerTitle")}
             <input
+              id="qr-book-search"
+              name="qr-book-search"
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
@@ -326,9 +330,11 @@ function QrLabelPrintStudio() {
           </div>
 
           <div className="flex flex-wrap items-end gap-2.5">
-            <label className="block text-xs font-semibold text-ink">
+            <label htmlFor="qr-grid-columns" className="block text-xs font-semibold text-ink">
               {t("qrColumnsLabel")}
               <select
+                id="qr-grid-columns"
+                name="qr-grid-columns"
                 value={cols}
                 onChange={(e) => setCols(Number(e.target.value) as ColCount)}
                 aria-label={t("qrColumnsLabel")}
@@ -342,9 +348,11 @@ function QrLabelPrintStudio() {
               </select>
             </label>
 
-            <label className="block text-xs font-semibold text-ink">
+            <label htmlFor="qr-grid-rows" className="block text-xs font-semibold text-ink">
               {t("qrRowsLabel")}
               <select
+                id="qr-grid-rows"
+                name="qr-grid-rows"
                 value={rows}
                 onChange={(e) => setRows(Number(e.target.value) as RowCount)}
                 aria-label={t("qrRowsLabel")}
@@ -448,11 +456,14 @@ function QrLabelPrintStudio() {
                   return (
                     <li key={bookKey}>
                       <label
+                        htmlFor={`qr-book-select-${bookKey}`}
                         className={`flex cursor-pointer items-center gap-3 px-3.5 py-2.5 transition ${
                           checked ? "bg-ok-soft/35" : "hover:bg-paper/60"
                         }`}
                       >
                         <input
+                          id={`qr-book-select-${bookKey}`}
+                          name={`qr-book-select-${bookKey}`}
                           type="checkbox"
                           checked={checked}
                           onChange={() => toggleBook(bookKey)}

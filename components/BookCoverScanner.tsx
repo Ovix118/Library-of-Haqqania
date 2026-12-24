@@ -227,17 +227,23 @@ export default function BookCoverScanner({
           </button>
 
           <input
+            id="admin-cover-scanner-camera"
+            name="admin-cover-scanner-camera"
             ref={cameraInputRef}
             type="file"
             accept="image/*"
             capture="environment"
+            aria-label={t("scanTakePhoto")}
             className="hidden"
             onChange={(e) => handleFileSelected(e.target.files?.[0])}
           />
           <input
+            id="admin-cover-scanner-upload"
+            name="admin-cover-scanner-upload"
             ref={uploadInputRef}
             type="file"
             accept="image/*"
+            aria-label={t("scanUploadPhoto")}
             className="hidden"
             onChange={(e) => handleFileSelected(e.target.files?.[0])}
           />

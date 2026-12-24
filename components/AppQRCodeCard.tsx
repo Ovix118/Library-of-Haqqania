@@ -368,9 +368,11 @@ export default function AppQRCodeCard({
               onSubmit={handleSaveUrl}
               className="mt-4 w-full rounded-xl border border-line bg-[#FFFDF8] p-3 text-start"
             >
-              <label className="block text-xs font-semibold text-green-900">
+              <label htmlFor="app-qr-custom-url" className="block text-xs font-semibold text-green-900">
                 {t("appQrCustomUrlLabel")}
                 <input
+                  id="app-qr-custom-url"
+                  name="app-qr-custom-url"
                   type="url"
                   dir="ltr"
                   value={urlInput}

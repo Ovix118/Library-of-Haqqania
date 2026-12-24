@@ -149,9 +149,9 @@ function Importer() {
       <p className="mt-2 text-sm text-muted">{t("importHelp")}</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <button onClick={template} className="rounded-lg border border-green-800 px-4 py-2.5 text-sm font-semibold text-green-800">{t("template")}</button>
-        <label className="cursor-pointer rounded-lg bg-green-800 px-4 py-2.5 text-sm font-semibold text-white">
+        <label htmlFor="admin-import-csv-file" className="cursor-pointer rounded-lg bg-green-800 px-4 py-2.5 text-sm font-semibold text-white">
           {t("chooseFile")}
-          <input type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => parse(e.target.files?.[0])} />
+          <input id="admin-import-csv-file" name="admin-import-csv-file" type="file" accept=".csv,text/csv" className="hidden" onChange={(e) => parse(e.target.files?.[0])} />
         </label>
       </div>
       {rows.length > 0 && (

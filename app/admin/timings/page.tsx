@@ -119,11 +119,13 @@ function TimingsEditor() {
                   {t(row.label)}
                 </legend>
                 <div className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-3">
-                  <label className="block">
+                  <label htmlFor={`timing-${row.field}-ur`} className="block">
                     <span className="mb-1 block text-xs font-semibold text-muted">
                       {t("langUrdu")}
                     </span>
                     <input
+                      id={`timing-${row.field}-ur`}
+                      name={`timing-${row.field}-ur`}
                       type="text"
                       dir="rtl"
                       required
@@ -132,11 +134,13 @@ function TimingsEditor() {
                       className="w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-ink focus:border-green-800 focus:outline-none"
                     />
                   </label>
-                  <label className="block">
+                  <label htmlFor={`timing-${row.field}-ar`} className="block">
                     <span className="mb-1 block text-xs font-semibold text-muted">
                       {t("langArabic")}
                     </span>
                     <input
+                      id={`timing-${row.field}-ar`}
+                      name={`timing-${row.field}-ar`}
                       type="text"
                       dir="rtl"
                       required
@@ -145,11 +149,13 @@ function TimingsEditor() {
                       className="arabic w-full rounded-lg border border-line bg-white px-3 py-2.5 text-sm text-ink focus:border-green-800 focus:outline-none"
                     />
                   </label>
-                  <label className="block">
+                  <label htmlFor={`timing-${row.field}-en`} className="block">
                     <span className="mb-1 block text-xs font-semibold text-muted">
                       {t("langEnglish")}
                     </span>
                     <input
+                      id={`timing-${row.field}-en`}
+                      name={`timing-${row.field}-en`}
                       type="text"
                       dir="ltr"
                       required

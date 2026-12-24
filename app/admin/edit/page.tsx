@@ -241,57 +241,83 @@ function Editor() {
 
   if (!loaded) return <p className="py-20 text-center text-muted">{t("loading")}</p>;
 
+  const BOOK_FIELD_IDS: Partial<Record<keyof Form, string>> = {
+    serial_no: "book-serial-no",
+    series_no: "book-series-no",
+    subject_no: "book-subject-no",
+    title_roman: "book-title-roman",
+    author: "book-author",
+    author_roman: "book-author-roman",
+    publisher: "book-publisher",
+    shelf: "book-rack-number",
+    edition: "book-edition",
+    pdf_url: "book-pdf-url",
+    volumes: "book-volumes",
+    copies_total: "book-copies-total",
+    copies_available: "book-copies-available",
+    year: "book-year",
+  };
+  const fieldIdFor = (k: keyof Form) => BOOK_FIELD_IDS[k] ?? `book-${k.replace(/_/g, "-")}`;
+
   const input = "mt-1 w-full rounded-lg border border-line bg-white px-3 py-2.5";
-  const text = (k: keyof Form, label: Key, opts: { dir?: "ltr" | "rtl"; full?: boolean } = {}) => (
-    <label className={`block text-sm ${opts.full ? "sm:col-span-2" : ""}`}>{t(label)}
-      <input dir={opts.dir} value={(f[k] as string) ?? ""} onChange={(e) => set(k, e.target.value as never)} className={input} />
-    </label>
-  );
+  const text = (k: keyof Form, label: Key, opts: { dir?: "ltr" | "rtl"; full?: boolean } = {}) => {
+    const fieldId = fieldIdFor(k);
+    return (
+      <label htmlFor={fieldId} className={`block text-sm ${opts.full ? "sm:col-span-2" : ""}`}>{t(label)}
+        <input id={fieldId} name={fieldId} dir={opts.dir} value={(f[k] as string) ?? ""} onChange={(e) => set(k, e.target.value as never)} className={input} />
+      </label>
+    );
+  };
   const num = (
     k: "volumes" | "copies_total" | "copies_available" | "year",
     label: Key,
     opts: { min?: number; max?: number; required?: boolean } = {}
-  ) => (
-    <label className="block text-sm">{t(label)}
-      <input
-        type="number"
-        inputMode="numeric"
-        step={1}
-        min={opts.min}
-        max={opts.max}
-        required={opts.required}
-        dir="ltr"
-        value={f[k] ?? ""}
-        onChange={(e) => {
-          const next = e.target.value === "" ? null : Number(e.target.value);
-          if (k === "copies_total" && next != null && Number.isFinite(next)) {
-            const clampedTotal = Math.max(1, Math.trunc(next));
-            setF((p) => ({
-              ...p,
-              copies_total: clampedTotal,
-              copies_available:
-                p.copies_available != null
-                  ? Math.min(clampedTotal, Math.max(0, p.copies_available))
-                  : clampedTotal,
-            }));
-            return;
-          }
-          if (k === "copies_available" && next != null && Number.isFinite(next)) {
-            setF((p) => {
-              const maxAvail = p.copies_total != null ? Math.max(1, Math.trunc(p.copies_total)) : Infinity;
-              return {
+  ) => {
+    const fieldId = fieldIdFor(k);
+    return (
+      <label htmlFor={fieldId} className="block text-sm">{t(label)}
+        <input
+          id={fieldId}
+          name={fieldId}
+          type="number"
+          inputMode="numeric"
+          step={1}
+          min={opts.min}
+          max={opts.max}
+          required={opts.required}
+          dir="ltr"
+          value={f[k] ?? ""}
+          onChange={(e) => {
+            const next = e.target.value === "" ? null : Number(e.target.value);
+            if (k === "copies_total" && next != null && Number.isFinite(next)) {
+              const clampedTotal = Math.max(1, Math.trunc(next));
+              setF((p) => ({
                 ...p,
-                copies_available: Math.min(maxAvail, Math.max(0, Math.trunc(next))),
-              };
-            });
-            return;
-          }
-          set(k, next as never);
-        }}
-        className={input}
-      />
-    </label>
-  );
+                copies_total: clampedTotal,
+                copies_available:
+                  p.copies_available != null
+                    ? Math.min(clampedTotal, Math.max(0, p.copies_available))
+                    : clampedTotal,
+              }));
+              return;
+            }
+            if (k === "copies_available" && next != null && Number.isFinite(next)) {
+              setF((p) => {
+                const maxAvail = p.copies_total != null ? Math.max(1, Math.trunc(p.copies_total)) : Infinity;
+                return {
+                  ...p,
+                  copies_available: Math.min(maxAvail, Math.max(0, Math.trunc(next))),
+                };
+              });
+              return;
+            }
+            set(k, next as never);
+          }}
+          className={input}
+        />
+      </label>
+    );
+  };
 
   return (
     <>
@@ -336,9 +362,9 @@ function Editor() {
               <Cover book={{ ...f, title: f.title || "—" }} />
             )}
           </div>
-          <label className="mt-3 block cursor-pointer rounded-lg border border-dashed border-green-700 px-3 py-2.5 text-center text-sm text-green-800">
+          <label htmlFor="book-cover-file" className="mt-3 block cursor-pointer rounded-lg border border-dashed border-green-700 px-3 py-2.5 text-center text-sm text-green-800">
             {uploading ? t("loading") : t("cover")}
-            <input type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
+            <input id="book-cover-file" name="book-cover-file" type="file" accept="image/*" capture="environment" className="hidden" onChange={(e) => upload(e.target.files?.[0])} />
           </label>
           <p className="mt-1 text-center text-[11px] text-muted">{t("coverHelp")}</p>
           {(f.cover_url || ocrCoverPreviewUrl) && (
@@ -360,8 +386,10 @@ function Editor() {
             {text("serial_no", "serialNo", { dir: "ltr" })}
             {text("series_no", "seriesNo", { dir: "ltr" })}
             {text("subject_no", "subjectNo", { dir: "ltr" })}
-            <label className="block text-sm">{t("printType")}
+            <label htmlFor="book-print-type" className="block text-sm">{t("printType")}
               <input
+                id="book-print-type"
+                name="book-print-type"
                 type="text"
                 dir="auto"
                 value={f.print_type ?? ""}
@@ -370,32 +398,33 @@ function Editor() {
                 className={`${input} placeholder:text-muted/70`}
               />
             </label>
-            <label className="block text-sm">{t("acquisition")}
-              <select value={f.acquisition ?? ""} onChange={(e) => set("acquisition", e.target.value || null)} className={input}>
+            <label htmlFor="book-acquisition" className="block text-sm">{t("acquisition")}
+              <select id="book-acquisition" name="book-acquisition" value={f.acquisition ?? ""} onChange={(e) => set("acquisition", e.target.value || null)} className={input}>
                 <option value="">{t("notSet")}</option>
                 {f.acquisition && !ACQUISITIONS.includes(f.acquisition) && <option value={f.acquisition}>{val(f.acquisition)}</option>}
                 {ACQUISITIONS.map((a) => <option key={a} value={a}>{val(a)}</option>)}
               </select>
             </label>
-            <label className="block text-sm">{t("dateAdded")}
-              <input type="date" dir="ltr" value={f.date_added ?? ""} onChange={(e) => set("date_added", e.target.value || null)} className={input} />
+            <label htmlFor="book-date-added" className="block text-sm">{t("dateAdded")}
+              <input id="book-date-added" name="book-date-added" type="date" dir="ltr" value={f.date_added ?? ""} onChange={(e) => set("date_added", e.target.value || null)} className={input} />
             </label>
           </fieldset>
-          <label className="block text-sm sm:col-span-2">{t("title")} *
-            <input dir="rtl" required value={f.title} onChange={(e) => set("title", e.target.value)} className={`${input} naskh text-lg`} />
+          <label htmlFor="book-title" className="block text-sm sm:col-span-2">{t("title")} *
+            <input id="book-title" name="book-title" dir="rtl" required value={f.title} onChange={(e) => set("title", e.target.value)} className={`${input} naskh text-lg`} />
           </label>
           {text("title_roman", "titleRoman", { dir: "ltr", full: true })}
           {text("author", "author", { dir: "rtl" })}
           {text("author_roman", "authorRoman", { dir: "ltr" })}
           {text("publisher", "publisher", { full: true })}
           <SubjectField
+            idPrefix="book-subject"
             labelKey="subject"
             value={f.subject}
             onChange={(v) => set("subject", v)}
             inputClassName={input}
           />
-          <label className="block text-sm">{t("language")}
-            <select value={f.language ?? ""} onChange={(e) => set("language", e.target.value || null)} className={input}>
+          <label htmlFor="book-language" className="block text-sm">{t("language")}
+            <select id="book-language" name="book-language" value={f.language ?? ""} onChange={(e) => set("language", e.target.value || null)} className={input}>
               <option value="">{t("notSet")}</option>
               {f.language && !LANGUAGES.includes(f.language) && <option value={f.language}>{lng(f.language)}</option>}
               {LANGUAGES.map((l) => <option key={l} value={l}>{lng(l)}</option>)}
@@ -408,8 +437,8 @@ function Editor() {
           {num("year", "year", { min: 1, max: 2500 })}
           {text("edition", "edition")}
           {text("pdf_url", "pdfUrl", { dir: "ltr", full: true })}
-          <label className="block text-sm sm:col-span-2">{t("notes")}
-            <textarea rows={2} value={f.notes ?? ""} onChange={(e) => set("notes", e.target.value)} className={input} />
+          <label htmlFor="book-notes" className="block text-sm sm:col-span-2">{t("notes")}
+            <textarea id="book-notes" name="book-notes" rows={2} value={f.notes ?? ""} onChange={(e) => set("notes", e.target.value)} className={input} />
           </label>
         </div>
       </div>

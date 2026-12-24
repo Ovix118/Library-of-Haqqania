@@ -504,6 +504,8 @@ export default function Catalogue() {
           <div className="relative min-w-0 flex-1">
             <svg className="pointer-events-none absolute top-1/2 h-5 w-5 -translate-y-1/2 text-muted ltr:left-4 rtl:right-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input
+              id="catalog-search-query"
+              name="catalog-search-query"
               type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
@@ -544,16 +546,37 @@ export default function Catalogue() {
       </div>
 
       <div className="mt-3 flex flex-wrap items-center gap-2">
-        <select value={language ?? ""} onChange={(e) => setLanguage(e.target.value || null)} className="rounded-lg border border-line bg-card px-3 py-2 text-sm">
+        <select
+          id="catalog-language-filter"
+          name="catalog-language-filter"
+          aria-label={t("allLanguages")}
+          value={language ?? ""}
+          onChange={(e) => setLanguage(e.target.value || null)}
+          className="rounded-lg border border-line bg-card px-3 py-2 text-sm"
+        >
           <option value="">{t("allLanguages")}</option>
           {languages.map((l) => <option key={l} value={l}>{lng(l)}</option>)}
         </select>
-        <select value={sort} onChange={(e) => setSort(e.target.value as "title" | "new")} className="rounded-lg border border-line bg-card px-3 py-2 text-sm">
+        <select
+          id="catalog-sort-order"
+          name="catalog-sort-order"
+          aria-label={t("sortTitle")}
+          value={sort}
+          onChange={(e) => setSort(e.target.value as "title" | "new")}
+          className="rounded-lg border border-line bg-card px-3 py-2 text-sm"
+        >
           <option value="title">{t("sortTitle")}</option>
           <option value="new">{t("sortNew")}</option>
         </select>
-        <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-line bg-card px-3 py-2 text-sm">
-          <input type="checkbox" checked={onlyAvail} onChange={(e) => setOnlyAvail(e.target.checked)} className="h-4 w-4 accent-green-800" />
+        <label htmlFor="catalog-only-available" className="flex cursor-pointer items-center gap-2 rounded-lg border border-line bg-card px-3 py-2 text-sm">
+          <input
+            id="catalog-only-available"
+            name="catalog-only-available"
+            type="checkbox"
+            checked={onlyAvail}
+            onChange={(e) => setOnlyAvail(e.target.checked)}
+            className="h-4 w-4 accent-green-800"
+          />
           {t("onlyAvailable")}
         </label>
         {hasFilters && (

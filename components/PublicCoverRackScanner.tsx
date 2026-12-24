@@ -401,10 +401,13 @@ export default function PublicCoverRackScanner({
       </button>
 
       <input
+        id="public-cover-ocr-file"
+        name="public-cover-ocr-file"
         ref={inputRef}
         type="file"
         accept="image/*"
         capture="environment"
+        aria-label={t("publicScanRackTooltip")}
         className="hidden"
         onChange={(e) => handleFileSelected(e.target.files?.[0])}
       />

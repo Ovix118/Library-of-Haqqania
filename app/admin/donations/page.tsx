@@ -199,6 +199,9 @@ function DonationsManager() {
         })}
 
         <input
+          id="admin-donations-search"
+          name="admin-donations-search"
+          aria-label={t("donationsSearchPh")}
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
@@ -328,9 +331,11 @@ function DonationsManager() {
                   </div>
 
                   <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">
-                    <label className="flex items-center gap-2 text-xs font-medium text-muted">
+                    <label htmlFor={`donation-status-${d.id}`} className="flex items-center gap-2 text-xs font-medium text-muted">
                       <span>{t("donationStatusLabel")}:</span>
                       <select
+                        id={`donation-status-${d.id}`}
+                        name={`donation-status-${d.id}`}
                         value={d.status}
                         disabled={busyId === d.id}
                         onChange={(e) =>

@@ -177,9 +177,11 @@ export default function AdminGate({ children }: { children: ReactNode }) {
         className="mx-auto mt-10 max-w-sm rounded-2xl border border-line bg-card p-6"
       >
         <h1 className="nastaliq mb-4 text-xl font-bold text-green-900">{t("admin")}</h1>
-        <label className="mb-3 block text-sm">
+        <label htmlFor="admin-login-email" className="mb-3 block text-sm">
           {t("email")}
           <input
+            id="admin-login-email"
+            name="admin-login-email"
             type="email"
             required
             dir="ltr"
@@ -189,10 +191,12 @@ export default function AdminGate({ children }: { children: ReactNode }) {
             autoComplete="username"
           />
         </label>
-        <label className="mb-4 block text-sm">
+        <label htmlFor="admin-login-password" className="mb-4 block text-sm">
           {t("password")}
           <div dir="ltr" className="relative mt-1">
             <input
+              id="admin-login-password"
+              name="admin-login-password"
               type={showPassword ? "text" : "password"}
               required
               dir="ltr"

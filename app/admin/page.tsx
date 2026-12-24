@@ -215,6 +215,9 @@ function Manage() {
           {saving ? t("loading") : t("downloadBackupBtn")}
         </button>
         <input
+          id="admin-books-search"
+          name="admin-books-search"
+          aria-label={t("searchPh")}
           type="search"
           value={q}
           onChange={(e) => setQ(e.target.value)}

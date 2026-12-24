@@ -314,7 +314,10 @@ function IssuesManager() {
 
         {/* Searchable Book Picker */}
         <div ref={pickerRef} className="relative">
-          <label className="block text-sm font-medium text-ink">
+          <label
+            htmlFor={selectedBook ? undefined : "issue-book-search"}
+            className="block text-sm font-medium text-ink"
+          >
             {t("issueSelectBook")} *
           </label>
 
@@ -352,6 +355,8 @@ function IssuesManager() {
           ) : (
             <div className="relative mt-1">
               <input
+                id="issue-book-search"
+                name="issue-book-search"
                 type="search"
                 value={bookSearch}
                 onFocus={() => setDropdownOpen(true)}
@@ -449,9 +454,11 @@ function IssuesManager() {
           </div>
 
           {borrowerMode === "custom" && (
-            <label className="mt-3 block text-sm">
+            <label htmlFor="issue-custom-role" className="mt-3 block text-sm">
               <span>{t("issueCustomRoleLabel")} *</span>
               <input
+                id="issue-custom-role"
+                name="issue-custom-role"
                 type="text"
                 required
                 dir="auto"
@@ -467,9 +474,11 @@ function IssuesManager() {
 
         {/* Dynamic Borrower & Date Fields */}
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <label className="block text-sm">
+          <label htmlFor="issue-borrower-name" className="block text-sm">
             <span>{t(nameLabelKey)} *</span>
             <input
+              id="issue-borrower-name"
+              name="issue-borrower-name"
               type="text"
               required
               dir="auto"
@@ -480,9 +489,11 @@ function IssuesManager() {
             />
           </label>
 
-          <label className="block text-sm">
+          <label htmlFor="issue-borrower-dept" className="block text-sm">
             <span>{t(deptLabelKey)}</span>
             <input
+              id="issue-borrower-dept"
+              name="issue-borrower-dept"
               type="text"
               dir="auto"
               maxLength={160}
@@ -492,9 +503,11 @@ function IssuesManager() {
             />
           </label>
 
-          <label className="block text-sm">
+          <label htmlFor="issue-borrower-phone" className="block text-sm">
             <span>{t("issueBorrowerPhone")}</span>
             <input
+              id="issue-borrower-phone"
+              name="issue-borrower-phone"
               type="tel"
               dir="ltr"
               maxLength={60}
@@ -505,9 +518,11 @@ function IssuesManager() {
             />
           </label>
 
-          <label className="block text-sm">
+          <label htmlFor="issue-date" className="block text-sm">
             <span>{t("issueDateLabel")} *</span>
             <input
+              id="issue-date"
+              name="issue-date"
               type="date"
               required
               dir="ltr"
@@ -517,9 +532,11 @@ function IssuesManager() {
             />
           </label>
 
-          <label className="block text-sm">
+          <label htmlFor="issue-due-date" className="block text-sm">
             <span>{t("dueDateLabel")} *</span>
             <input
+              id="issue-due-date"
+              name="issue-due-date"
               type="date"
               required
               dir="ltr"
@@ -529,9 +546,11 @@ function IssuesManager() {
             />
           </label>
 
-          <label className="block text-sm">
+          <label htmlFor="issue-notes" className="block text-sm">
             <span>{t("notes")}</span>
             <input
+              id="issue-notes"
+              name="issue-notes"
               type="text"
               dir="auto"
               maxLength={600}
@@ -598,6 +617,9 @@ function IssuesManager() {
           })}
 
           <input
+            id="issue-ledger-search"
+            name="issue-ledger-search"
+            aria-label={t("issueLedgerSearchPh")}
             type="search"
             value={ledgerQ}
             onChange={(e) => setLedgerQ(e.target.value)}

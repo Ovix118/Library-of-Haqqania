@@ -208,9 +208,11 @@ export default function DonateBookPage() {
                 {t("donorDetailsHeading")}
               </legend>
 
-              <label className="block text-sm">
+              <label htmlFor="donate-donor-name" className="block text-sm">
                 <span>{t("donorName")} *</span>
                 <input
+                  id="donate-donor-name"
+                  name="donate-donor-name"
                   type="text"
                   required
                   dir="auto"
@@ -222,9 +224,11 @@ export default function DonateBookPage() {
                 />
               </label>
 
-              <label className="block text-sm">
+              <label htmlFor="donate-donor-phone" className="block text-sm">
                 <span>{t("donorPhone")} *</span>
                 <input
+                  id="donate-donor-phone"
+                  name="donate-donor-phone"
                   type="tel"
                   required
                   dir="ltr"
@@ -236,9 +240,11 @@ export default function DonateBookPage() {
                 />
               </label>
 
-              <label className="block text-sm">
+              <label htmlFor="donate-donor-email" className="block text-sm">
                 <span>{t("donorEmail")}</span>
                 <input
+                  id="donate-donor-email"
+                  name="donate-donor-email"
                   type="email"
                   dir="ltr"
                   maxLength={160}
@@ -249,9 +255,11 @@ export default function DonateBookPage() {
                 />
               </label>
 
-              <label className="block text-sm">
+              <label htmlFor="donate-donor-city" className="block text-sm">
                 <span>{t("donorCityAddress")}</span>
                 <input
+                  id="donate-donor-city"
+                  name="donate-donor-city"
                   type="text"
                   dir="auto"
                   maxLength={300}
@@ -268,9 +276,11 @@ export default function DonateBookPage() {
                 {t("donateBookDetailsHeading")}
               </legend>
 
-              <label className="block text-sm sm:col-span-2">
+              <label htmlFor="donate-book-title" className="block text-sm sm:col-span-2">
                 <span>{t("title")} *</span>
                 <input
+                  id="donate-book-title"
+                  name="donate-book-title"
                   type="text"
                   required
                   dir="auto"
@@ -281,9 +291,11 @@ export default function DonateBookPage() {
                 />
               </label>
 
-              <label className="block text-sm">
+              <label htmlFor="donate-book-author" className="block text-sm">
                 <span>{t("author")}</span>
                 <input
+                  id="donate-book-author"
+                  name="donate-book-author"
                   type="text"
                   dir="auto"
                   maxLength={200}
@@ -293,9 +305,11 @@ export default function DonateBookPage() {
                 />
               </label>
 
-              <label className="block text-sm">
+              <label htmlFor="donate-book-publisher" className="block text-sm">
                 <span>{t("publisher")}</span>
                 <input
+                  id="donate-book-publisher"
+                  name="donate-book-publisher"
                   type="text"
                   dir="auto"
                   maxLength={200}
@@ -306,15 +320,18 @@ export default function DonateBookPage() {
               </label>
 
               <SubjectField
+                idPrefix="donate-book-subject"
                 labelKey="subject"
                 value={form.subject}
                 onChange={(v) => setField("subject", v)}
                 inputClassName={inputCls}
               />
 
-              <label className="block text-sm">
+              <label htmlFor="donate-book-language" className="block text-sm">
                 <span>{t("language")}</span>
                 <select
+                  id="donate-book-language"
+                  name="donate-book-language"
                   value={form.language ?? ""}
                   onChange={(e) => setField("language", e.target.value || null)}
                   className={inputCls}
@@ -328,9 +345,11 @@ export default function DonateBookPage() {
                 </select>
               </label>
 
-              <label className="block text-sm">
+              <label htmlFor="donate-book-volumes" className="block text-sm">
                 <span>{t("volumes")}</span>
                 <input
+                  id="donate-book-volumes"
+                  name="donate-book-volumes"
                   type="number"
                   inputMode="numeric"
                   min={1}
@@ -343,9 +362,11 @@ export default function DonateBookPage() {
                 />
               </label>
 
-              <label className="block text-sm">
+              <label htmlFor="donate-book-edition" className="block text-sm">
                 <span>{t("edition")}</span>
                 <input
+                  id="donate-book-edition"
+                  name="donate-book-edition"
                   type="text"
                   dir="auto"
                   maxLength={120}
@@ -355,9 +376,11 @@ export default function DonateBookPage() {
                 />
               </label>
 
-              <label className="block text-sm">
+              <label htmlFor="donate-book-year" className="block text-sm">
                 <span>{t("publicationYear")}</span>
                 <input
+                  id="donate-book-year"
+                  name="donate-book-year"
                   type="number"
                   inputMode="numeric"
                   min={1}
@@ -370,9 +393,11 @@ export default function DonateBookPage() {
                 />
               </label>
 
-              <label className="block text-sm">
+              <label htmlFor="donate-book-print-type" className="block text-sm">
                 <span>{t("printType")}</span>
                 <input
+                  id="donate-book-print-type"
+                  name="donate-book-print-type"
                   type="text"
                   list="donate-print-types"
                   dir="auto"
@@ -389,9 +414,11 @@ export default function DonateBookPage() {
                 </datalist>
               </label>
 
-              <label className="block text-sm sm:col-span-2">
+              <label htmlFor="donate-book-copies" className="block text-sm sm:col-span-2">
                 <span>{t("donateCopies")} *</span>
                 <input
+                  id="donate-book-copies"
+                  name="donate-book-copies"
                   type="number"
                   inputMode="numeric"
                   min={1}
@@ -405,9 +432,11 @@ export default function DonateBookPage() {
                 />
               </label>
 
-              <label className="block text-sm sm:col-span-2">
+              <label htmlFor="donate-book-notes" className="block text-sm sm:col-span-2">
                 <span>{t("notes")}</span>
                 <textarea
+                  id="donate-book-notes"
+                  name="donate-book-notes"
                   rows={3}
                   dir="auto"
                   maxLength={1000}

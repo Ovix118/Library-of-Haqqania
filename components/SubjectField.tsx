@@ -11,6 +11,7 @@ type SubjectFieldProps = {
   onChange: (value: string | null) => void;
   inputClassName?: string;
   labelClassName?: string;
+  idPrefix?: string;
 };
 
 export default function SubjectField({
@@ -19,6 +20,7 @@ export default function SubjectField({
   onChange,
   inputClassName = "mt-1 w-full rounded-lg border border-line bg-white px-3 py-2.5",
   labelClassName = "block text-sm",
+  idPrefix = "book-subject",
 }: SubjectFieldProps) {
   const { t, sub } = useI18n();
   const [dbSubjects, setDbSubjects] = useState<string[]>([]);
@@ -92,9 +94,11 @@ export default function SubjectField({
 
   return (
     <div className={labelClassName}>
-      <label className="block">
+      <label htmlFor={idPrefix} className="block">
         {t(labelKey)}
         <select
+          id={idPrefix}
+          name={idPrefix}
           value={selectValue}
           onChange={(e) => handleSelectChange(e.target.value)}
           className={inputClassName}
@@ -111,6 +115,8 @@ export default function SubjectField({
 
       {isCustomActive && (
         <input
+          id={`${idPrefix}-custom`}
+          name={`${idPrefix}-custom`}
           ref={customInputRef}
           type="text"
           dir="auto"
