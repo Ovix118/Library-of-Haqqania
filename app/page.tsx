@@ -1,14 +1,149 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { supabase, Book, BOOK_COLUMNS, SUBJECTS, LANGUAGES } from "@/lib/supabase";
+import { supabase, Book, BOOK_COLUMNS, SUBJECTS, LANGUAGES, isSupabaseConfigured } from "@/lib/supabase";
 import { useI18n } from "@/lib/i18n";
 import { trackEvent } from "@/lib/analytics";
 import BookCard from "@/components/BookCard";
 import PublicCoverRackScanner from "@/components/PublicCoverRackScanner";
+import initialBooks from "@/data/catalog-seed.json";
 
-type Stats = { titles: number; copies: number; available: number; subjects: Record<string, number>; languages: string[] };
-type Page = { total: number; rows: Book[] };
+type SeedBook = {
+  id: string;
+  title: string;
+  author: string | null;
+  publisher: string | null;
+  subject: string | null;
+  language: string | null;
+  rack_number: string | null;
+  copies_total: number | null;
+  copies_available: number | null;
+  updated_at: string | null;
+};
+
+type MemoryBook = Book & {
+  updated_at?: string | null;
+};
+
+type Stats = {
+  titles: number;
+  copies: number;
+  available: number;
+  subjects: Record<string, number>;
+  languages: string[];
+};
+
 const PAGE = 40;
+
+function seedToMemoryBook(item: SeedBook): MemoryBook {
+  const ts = item.updated_at ?? "";
+  return {
+    id: item.id,
+    title: item.title,
+    title_roman: null,
+    author: item.author ?? null,
+    author_roman: null,
+    publisher: item.publisher ?? null,
+    subject: item.subject ?? null,
+    language: item.language ?? null,
+    edition: null,
+    year: null,
+    volumes: null,
+    copies_total: item.copies_total ?? null,
+    copies_available: item.copies_available ?? null,
+    shelf: item.rack_number ?? null,
+    cover_url: null,
+    pdf_url: null,
+    notes: null,
+    created_at: ts,
+    updated_at: item.updated_at ?? null,
+    serial_no: null,
+    series_no: null,
+    subject_no: null,
+    print_type: null,
+    acquisition: null,
+    date_added: null,
+  };
+}
+
+function normalizeSearchText(text: string | null | undefined): string {
+  if (!text) return "";
+  return text
+    .toLowerCase()
+    .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, "")
+    .replace(/[أإآ]/g, "ا")
+    .replace(/ى/g, "ی")
+    .replace(/ي/g, "ی")
+    .replace(/ك/g, "ک")
+    .replace(/ة/g, "ہ")
+    .trim();
+}
+
+function toSafeCount(val: unknown): number {
+  const num = Number(val ?? 0);
+  return Number.isFinite(num) && num >= 0 ? num : 0;
+}
+
+function computeStatsFromBooks(list: MemoryBook[]): Stats {
+  let copies = 0;
+  let available = 0;
+  const subjects: Record<string, number> = {};
+  const languageSet = new Set<string>();
+
+  for (const row of list) {
+    copies += toSafeCount(row.copies_total);
+    available += toSafeCount(row.copies_available);
+
+    const subj = row.subject?.trim();
+    if (subj && subj.toLowerCase() !== "null") {
+      subjects[subj] = (subjects[subj] ?? 0) + 1;
+    }
+
+    const langVal = row.language?.trim();
+    if (langVal && langVal.toLowerCase() !== "null") {
+      languageSet.add(langVal);
+    }
+  }
+
+  return {
+    titles: list.length,
+    copies,
+    available,
+    subjects,
+    languages: [...languageSet],
+  };
+}
+
+function mergeMemoryBooks(existing: MemoryBook[], incoming: MemoryBook[]): MemoryBook[] {
+  if (incoming.length === 0) return existing;
+  const map = new Map<string, MemoryBook>();
+  for (const b of existing) {
+    map.set(b.id, b);
+  }
+  for (const b of incoming) {
+    const prev = map.get(b.id);
+    map.set(b.id, {
+      ...prev,
+      ...b,
+      updated_at: b.updated_at ?? b.created_at ?? prev?.updated_at ?? null,
+    });
+  }
+  return Array.from(map.values());
+}
+
+function getLatestMemoryTimestamp(list: MemoryBook[]): string | null {
+  let latestMs = 0;
+  let latestIso: string | null = null;
+  for (const b of list) {
+    const candidate = b.updated_at || b.created_at;
+    if (!candidate) continue;
+    const ms = Date.parse(candidate);
+    if (Number.isFinite(ms) && ms > latestMs) {
+      latestMs = ms;
+      latestIso = candidate;
+    }
+  }
+  return latestIso;
+}
 
 export default function Catalogue() {
   const { t, sub, lng, lang, numLocale } = useI18n();
@@ -17,331 +152,265 @@ export default function Catalogue() {
   const [language, setLanguage] = useState<string | null>(null);
   const [onlyAvail, setOnlyAvail] = useState(false);
   const [sort, setSort] = useState<"title" | "new">("title");
-  const [books, setBooks] = useState<Book[] | null>(null);
-  const [total, setTotal] = useState(0);
-  const [more, setMore] = useState(false);
-  const [stats, setStats] = useState<Stats>({ titles: 0, copies: 0, available: 0, subjects: {}, languages: [] });
-  const [filteredSubjects, setFilteredSubjects] = useState<Record<string, number> | null>(null);
-  const reqId = useRef(0);
-  const facetReqId = useRef(0);
+  const [visibleCount, setVisibleCount] = useState(PAGE);
+
+  // Strictly in-memory (RAM) catalog state initialized directly from bundled static JSON
+  const [catalogBooks, setCatalogBooks] = useState<MemoryBook[]>(() =>
+    (initialBooks as SeedBook[]).map(seedToMemoryBook)
+  );
+  const [remoteStats, setRemoteStats] = useState<Stats | null>(null);
+
+  const catalogRef = useRef<MemoryBook[]>(catalogBooks);
+  catalogRef.current = catalogBooks;
+
   const lastTrackedSearchRef = useRef<string>("");
   const searchTrackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  // Reset pagination window whenever search or filters change
   useEffect(() => {
+    setVisibleCount(PAGE);
+  }, [q, subject, language, onlyAvail, sort]);
+
+  // Live memory-only sync with Supabase when online (never writes to localStorage, IndexedDB, or Cache Storage)
+  useEffect(() => {
+    if (!isSupabaseConfigured) return;
     let active = true;
 
-    const toSafeCount = (val: unknown): number => {
-      const num = Number(val ?? 0);
-      return Number.isFinite(num) && num >= 0 ? num : 0;
-    };
+    const syncIncrementalBooksFromSupabase = async () => {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
 
-    const loadPaginatedBookStats = async (): Promise<Stats | null> => {
+      const latestTs = getLatestMemoryTimestamp(catalogRef.current);
       const BATCH_SIZE = 1000;
-      let offset = 0;
-      let titles = 0;
-      let copies = 0;
-      let available = 0;
-      const subjects: Record<string, number> = {};
-      const languageSet = new Set<string>();
+      const syncedRows: MemoryBook[] = [];
 
-      while (active) {
-        const { data: rows, error: batchError } = await supabase
-          .from("books")
-          .select("copies_total,copies_available,subject,language")
-          .order("id", { ascending: true })
-          .range(offset, offset + BATCH_SIZE - 1);
+      const fetchWithTimestampColumn = async (column: "updated_at" | "created_at") => {
+        let offset = 0;
+        const rowsOut: MemoryBook[] = [];
+        const selectCols = column === "updated_at" ? `${BOOK_COLUMNS},updated_at` : BOOK_COLUMNS;
 
-        if (batchError || !rows) return null;
+        while (active) {
+          let req = supabase
+            .from("books")
+            .select(selectCols)
+            .order(column, { ascending: true })
+            .order("id", { ascending: true })
+            .range(offset, offset + BATCH_SIZE - 1);
 
-        for (const row of rows as Array<{
-          copies_total: number | null;
-          copies_available: number | null;
-          subject: string | null;
-          language: string | null;
-        }>) {
-          titles += 1;
-          copies += toSafeCount(row.copies_total);
-          available += toSafeCount(row.copies_available);
-
-          const subj = row.subject?.trim();
-          if (subj && subj.toLowerCase() !== "null") {
-            subjects[subj] = (subjects[subj] ?? 0) + 1;
+          if (latestTs) {
+            req = req.gt(column, latestTs);
           }
-          const langVal = row.language?.trim();
-          if (langVal && langVal.toLowerCase() !== "null") {
-            languageSet.add(langVal);
+
+          const { data, error } = await req;
+          if (!active) return { ok: false, missingColumn: false, rows: rowsOut };
+          if (error) {
+            const msg = error.message?.toLowerCase() ?? "";
+            const missingCol =
+              column === "updated_at" && (error.code === "42703" || msg.includes("updated_at"));
+            return { ok: false, missingColumn: missingCol, rows: rowsOut };
+          }
+
+          const batch = (data as unknown as MemoryBook[] | null) ?? [];
+          rowsOut.push(...batch);
+          if (batch.length < BATCH_SIZE) break;
+          offset += BATCH_SIZE;
+        }
+
+        return { ok: true, missingColumn: false, rows: rowsOut };
+      };
+
+      try {
+        const primary = await fetchWithTimestampColumn("updated_at");
+        if (primary.ok) {
+          syncedRows.push(...primary.rows);
+        } else if (primary.missingColumn) {
+          const fallback = await fetchWithTimestampColumn("created_at");
+          if (fallback.ok) {
+            syncedRows.push(...fallback.rows);
           }
         }
 
-        if (rows.length < BATCH_SIZE) break;
-        offset += BATCH_SIZE;
+        if (active && syncedRows.length > 0) {
+          setCatalogBooks((prev) => mergeMemoryBooks(prev, syncedRows));
+        }
+      } catch {
+        // Offline or network error: keep existing in-memory catalog untouched
       }
-
-      return {
-        titles,
-        copies,
-        available,
-        subjects,
-        languages: [...languageSet],
-      };
     };
 
-    (async () => {
+    const syncStatsFromSupabase = async () => {
+      if (typeof navigator !== "undefined" && navigator.onLine === false) return;
       try {
         const { data, error } = await supabase.rpc("library_stats");
         const raw = (Array.isArray(data) ? data[0] : data) as Record<string, unknown> | null | undefined;
+        if (!active || error || !raw || typeof raw !== "object") return;
 
-        if (!error && raw && typeof raw === "object") {
-          const titles = toSafeCount(raw.titles ?? raw.total_titles);
-          const copies = toSafeCount(raw.copies ?? raw.sum_copies_total ?? raw.total_copies);
-          const available = toSafeCount(raw.available ?? raw.sum_copies_available ?? raw.available_copies);
-          const subjects =
-            raw.subjects && typeof raw.subjects === "object" && !Array.isArray(raw.subjects)
-              ? (raw.subjects as Record<string, number>)
-              : {};
-          const languages = Array.isArray(raw.languages)
-            ? (raw.languages.filter((v): v is string => typeof v === "string"))
-            : [];
+        const titles = toSafeCount(raw.titles ?? raw.total_titles);
+        const copies = toSafeCount(raw.copies ?? raw.sum_copies_total ?? raw.total_copies);
+        const available = toSafeCount(raw.available ?? raw.sum_copies_available ?? raw.available_copies);
+        const subjects =
+          raw.subjects && typeof raw.subjects === "object" && !Array.isArray(raw.subjects)
+            ? (raw.subjects as Record<string, number>)
+            : {};
+        const languages = Array.isArray(raw.languages)
+          ? raw.languages.filter((v): v is string => typeof v === "string")
+          : [];
 
-          // If the RPC returned complete non-zero totals, use them directly; otherwise verify across all rows
-          if (titles > 0 && copies > 0 && available > 0) {
-            if (active) setStats({ titles, copies, available, subjects, languages });
-            return;
-          }
-        }
-
-        const directStats = await loadPaginatedBookStats();
-        if (active && directStats) {
-          setStats(directStats);
-          return;
-        }
-
-        const { count } = await supabase.from("books").select("id", { count: "exact", head: true });
-        if (active && typeof count === "number") {
-          setStats((prev) => ({ ...prev, titles: count }));
+        if (titles > 0) {
+          setRemoteStats({ titles, copies, available, subjects, languages });
         }
       } catch {
-        // Keep zero-initialized stats gracefully if offline
+        // Fallback to in-memory computed stats gracefully
       }
-    })();
+    };
 
+    void syncIncrementalBooksFromSupabase();
+    void syncStatsFromSupabase();
+
+    const handleOnline = () => {
+      void syncIncrementalBooksFromSupabase();
+      void syncStatsFromSupabase();
+    };
+
+    window.addEventListener("online", handleOnline);
     return () => {
       active = false;
+      window.removeEventListener("online", handleOnline);
     };
   }, []);
 
-  const queryBooksDirect = async (offset: number): Promise<Page | null> => {
-    const trimmed = q.trim();
-    let req = supabase
-      .from("books")
-      .select(BOOK_COLUMNS, { count: "exact" });
+  // Derive instant stats from in-memory catalog (preferring remote RPC totals when synced & larger)
+  const memoryStats = useMemo(() => computeStatsFromBooks(catalogBooks), [catalogBooks]);
+  const stats = useMemo<Stats>(() => {
+    if (remoteStats && remoteStats.titles >= memoryStats.titles) {
+      return remoteStats;
+    }
+    return memoryStats;
+  }, [remoteStats, memoryStats]);
 
-    if (subject) req = req.eq("subject", subject);
-    if (language) req = req.eq("language", language);
-    if (onlyAvail) req = req.gt("copies_available", 0);
+  // Instant in-memory search, subject/language filter, availability filter, and sorting
+  const filteredBooks = useMemo(() => {
+    const normQuery = normalizeSearchText(q);
+    const terms = normQuery ? normQuery.split(/\s+/).filter(Boolean) : [];
 
-    if (trimmed) {
-      const safe = trimmed.replace(/[,()]/g, " ").trim();
-      if (safe) {
-        req = req.or(
-          `title.ilike.%${safe}%,title_roman.ilike.%${safe}%,author.ilike.%${safe}%,author_roman.ilike.%${safe}%,publisher.ilike.%${safe}%,serial_no.ilike.%${safe}%,shelf.ilike.%${safe}%`
+    const matched = catalogBooks.filter((b) => {
+      if (subject && b.subject?.trim() !== subject) return false;
+      if (language && b.language?.trim() !== language) return false;
+      if (onlyAvail && (b.copies_available ?? 0) <= 0) return false;
+
+      if (terms.length > 0) {
+        const haystack = normalizeSearchText(
+          [
+            b.title,
+            b.title_roman,
+            b.author,
+            b.author_roman,
+            b.publisher,
+            b.subject,
+            b.serial_no,
+            b.shelf,
+          ]
+            .filter(Boolean)
+            .join(" ")
         );
+        for (const term of terms) {
+          if (!haystack.includes(term)) return false;
+        }
       }
-    }
-
-    if (sort === "new") {
-      req = req.order("created_at", { ascending: false }).order("id", { ascending: false });
-    } else {
-      req = req.order("title", { ascending: true }).order("created_at", { ascending: false });
-    }
-
-    const { data, count, error } = await req.range(offset, offset + PAGE - 1);
-    if (error || !data) return null;
-    const rows = data as Book[];
-    return { total: count ?? rows.length, rows };
-  };
-
-  const fetchPage = async (offset: number): Promise<Page> => {
-    const trimmed = q.trim();
-
-    // When sorting by newest without a search term, query public.books ordered by created_at DESC
-    // directly so newly imported/created books always surface first regardless of date_added or NULL fields.
-    if (sort === "new" && !trimmed) {
-      const direct = await queryBooksDirect(offset);
-      if (direct) return direct;
-    }
-
-    const { data, error } = await supabase.rpc("search_books", {
-      q: trimmed,
-      f_subject: subject,
-      f_language: language,
-      only_available: onlyAvail,
-      sort,
-      p_limit: PAGE,
-      p_offset: offset,
+      return true;
     });
 
-    const rpcPage = !error && data ? (data as Page) : null;
-    if (rpcPage && rpcPage.rows.length > 0) {
-      return rpcPage;
+    const sorted = matched.slice();
+    if (sort === "new") {
+      sorted.sort((a, b) => {
+        const tsA = Date.parse(a.updated_at || a.created_at || "") || 0;
+        const tsB = Date.parse(b.updated_at || b.created_at || "") || 0;
+        if (tsB !== tsA) return tsB - tsA;
+        return a.title.localeCompare(b.title, lang);
+      });
+    } else {
+      sorted.sort((a, b) => a.title.localeCompare(b.title, lang));
     }
+    return sorted;
+  }, [catalogBooks, q, subject, language, onlyAvail, sort, lang]);
 
-    const fallback = await queryBooksDirect(offset);
-    if (fallback && (fallback.rows.length > 0 || !rpcPage)) {
-      return fallback;
-    }
-
-    return rpcPage ?? { total: 0, rows: [] };
-  };
-
+  // Debounced analytics search event
   useEffect(() => {
-    const id = ++reqId.current;
     if (searchTrackTimerRef.current) {
       clearTimeout(searchTrackTimerRef.current);
       searchTrackTimerRef.current = null;
     }
-    const timer = setTimeout(async () => {
-      try {
-        const pg = await fetchPage(0);
-        if (id !== reqId.current) return;
-        const resolvedTotal = Number(pg.total ?? pg.rows.length);
-        setBooks(pg.rows);
-        setTotal(resolvedTotal);
 
-        const trimmed = q.trim();
-        if (trimmed) {
-          const sig = `${trimmed}::${resolvedTotal}::${subject ?? ""}::${language ?? ""}::${onlyAvail}`;
-          if (lastTrackedSearchRef.current !== sig) {
-            searchTrackTimerRef.current = setTimeout(() => {
-              if (id !== reqId.current) return;
-              lastTrackedSearchRef.current = sig;
-              void trackEvent("search", trimmed, {
-                query_text: trimmed,
-                results_count: resolvedTotal,
-                subject: subject ?? undefined,
-                language: language ?? undefined,
-                only_available: onlyAvail,
-              });
-            }, 750);
-          }
-        } else {
-          lastTrackedSearchRef.current = "";
-        }
-      } catch {
-        if (id === reqId.current) setBooks((prev) => prev ?? []);
-      }
-    }, q ? 250 : 0);
+    const trimmed = q.trim();
+    if (!trimmed) {
+      lastTrackedSearchRef.current = "";
+      return;
+    }
+
+    const resolvedTotal = filteredBooks.length;
+    const sig = `${trimmed}::${resolvedTotal}::${subject ?? ""}::${language ?? ""}::${onlyAvail}`;
+    if (lastTrackedSearchRef.current === sig) return;
+
+    searchTrackTimerRef.current = setTimeout(() => {
+      lastTrackedSearchRef.current = sig;
+      void trackEvent("search", trimmed, {
+        query_text: trimmed,
+        results_count: resolvedTotal,
+        subject: subject ?? undefined,
+        language: language ?? undefined,
+        only_available: onlyAvail,
+      });
+    }, 750);
+
     return () => {
-      clearTimeout(timer);
       if (searchTrackTimerRef.current) {
         clearTimeout(searchTrackTimerRef.current);
         searchTrackTimerRef.current = null;
       }
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, subject, language, onlyAvail, sort]);
+  }, [q, filteredBooks.length, subject, language, onlyAvail]);
 
-  useEffect(() => {
-    const trimmed = q.trim();
-    const hasNonSubjectFilter = Boolean(trimmed || language || onlyAvail);
+  // Instant in-memory subject facet counts when non-subject filters are active
+  const filteredSubjects = useMemo<Record<string, number> | null>(() => {
+    const normQuery = normalizeSearchText(q);
+    const hasNonSubjectFilter = Boolean(normQuery || language || onlyAvail);
+    if (!hasNonSubjectFilter) return null;
 
-    if (!hasNonSubjectFilter) {
-      facetReqId.current += 1;
-      setFilteredSubjects(null);
-      return;
-    }
+    const terms = normQuery ? normQuery.split(/\s+/).filter(Boolean) : [];
+    const counts: Record<string, number> = {};
 
-    const id = ++facetReqId.current;
-    const timer = setTimeout(async () => {
-      try {
-        const BATCH_SIZE = 1000;
-        const counts: Record<string, number> = {};
-
-        const addRowSubject = (subjVal: string | null | undefined) => {
-          const s = subjVal?.trim();
-          if (s && s.toLowerCase() !== "null") {
-            counts[s] = (counts[s] ?? 0) + 1;
-          }
-        };
-
-        if (trimmed) {
-          let offset = 0;
-          let gotRpcRows = false;
-
-          while (true) {
-            const { data, error } = await supabase.rpc("search_books", {
-              q: trimmed,
-              f_subject: null,
-              f_language: language,
-              only_available: onlyAvail,
-              sort: "title",
-              p_limit: 1000,
-              p_offset: offset,
-            });
-            if (id !== facetReqId.current) return;
-            const pg = !error && data ? (data as Page) : null;
-            if (!pg || pg.rows.length === 0) break;
-
-            gotRpcRows = true;
-            for (const row of pg.rows) addRowSubject(row.subject);
-            if (pg.rows.length < 1000 || offset + pg.rows.length >= pg.total) break;
-            offset += pg.rows.length;
-          }
-
-          if (gotRpcRows) {
-            if (id === facetReqId.current) setFilteredSubjects(counts);
-            return;
-          }
-        }
-
-        const safe = trimmed.replace(/[,()]/g, " ").trim();
-        let directOffset = 0;
-        while (true) {
-          let req = supabase.from("books").select("subject");
-          if (language) req = req.eq("language", language);
-          if (onlyAvail) req = req.gt("copies_available", 0);
-          if (safe) {
-            req = req.or(
-              `title.ilike.%${safe}%,title_roman.ilike.%${safe}%,author.ilike.%${safe}%,author_roman.ilike.%${safe}%,publisher.ilike.%${safe}%,serial_no.ilike.%${safe}%,shelf.ilike.%${safe}%`
-            );
-          }
-
-          const { data: rows, error } = await req
-            .order("id", { ascending: true })
-            .range(directOffset, directOffset + BATCH_SIZE - 1);
-
-          if (id !== facetReqId.current) return;
-          if (error || !rows) break;
-
-          for (const row of rows as Array<{ subject: string | null }>) {
-            addRowSubject(row.subject);
-          }
-
-          if (rows.length < BATCH_SIZE) break;
-          directOffset += BATCH_SIZE;
-        }
-
-        if (id === facetReqId.current) setFilteredSubjects(counts);
-      } catch {
-        // Keep previous facet counts gracefully on transient errors
+    for (const b of catalogBooks) {
+      if (language && b.language?.trim() !== language) continue;
+      if (onlyAvail && (b.copies_available ?? 0) <= 0) continue;
+      if (terms.length > 0) {
+        const haystack = normalizeSearchText(
+          [
+            b.title,
+            b.title_roman,
+            b.author,
+            b.author_roman,
+            b.publisher,
+            b.subject,
+            b.serial_no,
+            b.shelf,
+          ]
+            .filter(Boolean)
+            .join(" ")
+        );
+        if (terms.some((term) => !haystack.includes(term))) continue;
       }
-    }, trimmed ? 250 : 0);
-
-    return () => clearTimeout(timer);
-  }, [q, language, onlyAvail]);
-
-  const loadMore = async () => {
-    if (!books) return;
-    const id = reqId.current;
-    setMore(true);
-    try {
-      const pg = await fetchPage(books.length);
-      if (id === reqId.current) setBooks((b) => [...(b ?? []), ...pg.rows]);
-    } catch {
-      // Preserve loaded books on transient network error
-    } finally {
-      setMore(false);
+      const s = b.subject?.trim();
+      if (s && s.toLowerCase() !== "null") {
+        counts[s] = (counts[s] ?? 0) + 1;
+      }
     }
+    return counts;
+  }, [catalogBooks, q, language, onlyAvail]);
+
+  const total = filteredBooks.length;
+  const books = useMemo(() => filteredBooks.slice(0, visibleCount), [filteredBooks, visibleCount]);
+
+  const loadMore = () => {
+    setVisibleCount((prev) => prev + PAGE);
   };
 
   const n = (x: number | null | undefined) => (x ?? 0).toLocaleString(numLocale);
@@ -369,7 +438,7 @@ export default function Catalogue() {
   const subjects = useMemo(() => {
     const known = new Set<string>([...baseSubjectCounts.keys(), ...subjectCounts.keys()]);
     if (subject) known.add(subject);
-    for (const b of books ?? []) {
+    for (const b of catalogBooks) {
       const s = b.subject?.trim();
       if (s && s.toLowerCase() !== "null") known.add(s);
     }
@@ -378,15 +447,22 @@ export default function Catalogue() {
       .filter((s) => !SUBJECTS.includes(s))
       .sort((a, b) => a.localeCompare(b, lang));
     return [...standard, ...custom];
-  }, [baseSubjectCounts, subjectCounts, subject, books, lang]);
+  }, [baseSubjectCounts, subjectCounts, subject, catalogBooks, lang]);
   const showSubjectCount = filteredSubjects !== null || baseSubjectCounts.size > 0;
   const hasFilters = Boolean(q.trim() || subject || language || onlyAvail);
-  const clearFilters = () => { setQ(""); setSubject(null); setLanguage(null); setOnlyAvail(false); };
+  const clearFilters = () => {
+    setQ("");
+    setSubject(null);
+    setLanguage(null);
+    setOnlyAvail(false);
+  };
   const statsLanguages = (stats.languages ?? []).filter(Boolean);
-  const languages = LANGUAGES.filter((l) => statsLanguages.includes(l)).concat(statsLanguages.filter((l) => !LANGUAGES.includes(l)));
+  const languages = LANGUAGES.filter((l) => statsLanguages.includes(l)).concat(
+    statsLanguages.filter((l) => !LANGUAGES.includes(l))
+  );
 
+  // Preserve default landing view first-row language ordering: 2 Urdu, 2 Arabic, 1 English
   const displayBooks = useMemo(() => {
-    if (!books) return null;
     const isDefaultView = !q.trim() && !subject && !language && !onlyAvail;
     if (!isDefaultView) return books;
 
@@ -398,19 +474,24 @@ export default function Catalogue() {
       return "other";
     };
 
-    const urList = books.filter(b => getCat(b.language) === "ur");
-    const arList = books.filter(b => getCat(b.language) === "ar");
-    const enList = books.filter(b => getCat(b.language) === "en");
+    const urList = filteredBooks.filter((b) => getCat(b.language) === "ur");
+    const arList = filteredBooks.filter((b) => getCat(b.language) === "ar");
+    const enList = filteredBooks.filter((b) => getCat(b.language) === "en");
 
     const targetUr = urList.slice(0, 2);
     const targetAr = arList.slice(0, 2);
     const targetEn = enList.slice(0, 1);
 
-    const pickedIds = new Set([...targetUr, ...targetAr, ...targetEn].map(b => b.id));
-    const remaining = books.filter(b => !pickedIds.has(b.id));
+    const pickedIds = new Set([...targetUr, ...targetAr, ...targetEn].map((b) => b.id));
+    const orderedAll = [
+      ...targetUr,
+      ...targetAr,
+      ...targetEn,
+      ...filteredBooks.filter((b) => !pickedIds.has(b.id)),
+    ];
 
-    return [...targetUr, ...targetAr, ...targetEn, ...remaining];
-  }, [books, q, subject, language, onlyAvail]);
+    return orderedAll.slice(0, visibleCount);
+  }, [books, filteredBooks, visibleCount, q, subject, language, onlyAvail]);
 
   const chip = (active: boolean) =>
     `shrink-0 rounded-full border px-3.5 py-1.5 text-sm transition ${active ? "border-green-800 bg-green-800 text-white" : "border-line bg-card text-ink hover:border-green-700"}`;
@@ -484,25 +565,23 @@ export default function Catalogue() {
             {t("clearFilters")}
           </button>
         )}
-        <span className="text-sm text-muted ltr:ml-auto rtl:mr-auto">{books ? `${n(total)} ${t("results")}` : t("loading")}</span>
+        <span className="text-sm text-muted ltr:ml-auto rtl:mr-auto">{`${n(total)} ${t("results")}`}</span>
       </div>
 
-      {books && books.length === 0 && (
+      {displayBooks.length === 0 && (
         <div className="mt-10 rounded-xl border border-dashed border-line bg-card p-10 text-center text-muted">{t("noResults")}</div>
       )}
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-        {(displayBooks ?? []).map((b) => <BookCard key={b.id} book={b} />)}
-        {!books && Array.from({ length: 10 }).map((_, i) => <div key={i} className="aspect-[3/5] animate-pulse rounded-lg bg-line/60" />)}
+        {displayBooks.map((b) => <BookCard key={b.id} book={b} />)}
       </div>
 
-      {books && books.length < total && (
+      {displayBooks.length < total && (
         <div className="mt-6 text-center">
-          <button onClick={loadMore} disabled={more} className="rounded-full border border-green-800 bg-card px-6 py-2.5 text-sm font-semibold text-green-800 disabled:opacity-60">
-            {more ? t("loading") : `${t("loadMore")} (${n(total - books.length)})`}
+          <button onClick={loadMore} className="rounded-full border border-green-800 bg-card px-6 py-2.5 text-sm font-semibold text-green-800">
+            {`${t("loadMore")} (${n(total - displayBooks.length)})`}
           </button>
         </div>
       )}
-
     </>
   );
 }
