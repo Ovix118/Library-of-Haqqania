@@ -4,7 +4,9 @@ export const OCR_BOOK_DRAFT_KEY = "haqqania_ocr_book_draft";
 
 export type OcrBookDraft = {
   title: string | null;
+  title_en?: string | null;
   author: string | null;
+  author_en?: string | null;
   publisher: string | null;
   language: string | null;
   coverDataUrl: string | null;
@@ -96,7 +98,9 @@ export function saveOcrBookDraft(draft: OcrBookDraft): void {
 
   const payload: OcrBookDraft = {
     title: cleanText(draft.title),
+    title_en: cleanText(draft.title_en),
     author: cleanText(draft.author),
+    author_en: cleanText(draft.author_en),
     publisher: cleanText(draft.publisher),
     language: normalizeBookLanguage(draft.language),
     coverDataUrl: sanitizedCover,
@@ -133,14 +137,24 @@ export function readOcrBookDraft(): OcrBookDraft | null {
 
     const draft: OcrBookDraft = {
       title: cleanText(parsed.title),
+      title_en: cleanText(parsed.title_en),
       author: cleanText(parsed.author),
+      author_en: cleanText(parsed.author_en),
       publisher: cleanText(parsed.publisher),
       language: normalizeBookLanguage(parsed.language),
       coverDataUrl,
       createdAt: typeof parsed.createdAt === "number" ? parsed.createdAt : Date.now(),
     };
 
-    if (!draft.title && !draft.author && !draft.publisher && !draft.language && !draft.coverDataUrl) {
+    if (
+      !draft.title &&
+      !draft.title_en &&
+      !draft.author &&
+      !draft.author_en &&
+      !draft.publisher &&
+      !draft.language &&
+      !draft.coverDataUrl
+    ) {
       return null;
     }
     return draft;

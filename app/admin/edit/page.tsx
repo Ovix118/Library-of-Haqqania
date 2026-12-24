@@ -7,7 +7,7 @@ import AdminGate from "@/components/AdminGate";
 import Cover from "@/components/Cover";
 import SubjectField from "@/components/SubjectField";
 import BookCoverScanner, { ExtractedCoverData } from "@/components/BookCoverScanner";
-import { clearOcrBookDraft, readOcrBookDraft } from "@/lib/ocr-draft";
+import { clearOcrBookDraft, inferBookLanguage, readOcrBookDraft } from "@/lib/ocr-draft";
 
 const ORDINAL_VOLUMES: [RegExp, number][] = [
   [/(?:اول|أول|الأول|پہلی|\bfirst\b|\bvol\.?\s*1\b)/i, 1],
@@ -97,7 +97,9 @@ function Editor() {
         setF((prev) => ({
           ...prev,
           title: prev.title || draft.title || "",
+          title_roman: prev.title_roman || draft.title_en || "",
           author: prev.author || draft.author || "",
+          author_roman: prev.author_roman || draft.author_en || "",
           publisher: prev.publisher || draft.publisher || "",
           language: prev.language ?? draft.language ?? null,
           shelf: "",
@@ -159,12 +161,21 @@ function Editor() {
   };
 
   const applyScannedCover = (extracted: ExtractedCoverData) => {
-    const parsedVol = parseExtractedVolumes(extracted.volumes);
+    const parsedVol = parseExtractedVolumes(extracted.volumes ?? null);
+    const detectedLanguage = inferBookLanguage({
+      language: extracted.language,
+      title: extracted.title,
+      author: extracted.author,
+      publisher: extracted.publisher,
+    });
     setF((prev) => ({
       ...prev,
-      title: extracted.title ?? prev.title,
-      author: extracted.author ?? prev.author,
-      publisher: extracted.publisher ?? prev.publisher,
+      title: extracted.title?.trim() || prev.title,
+      title_roman: extracted.title_en?.trim() || prev.title_roman,
+      author: extracted.author?.trim() || prev.author,
+      author_roman: extracted.author_en?.trim() || prev.author_roman,
+      publisher: extracted.publisher?.trim() || prev.publisher,
+      language: detectedLanguage ?? prev.language,
       subject: extracted.subject ?? prev.subject,
       volumes: parsedVol ?? prev.volumes,
       print_type: extracted.print_type ?? prev.print_type,

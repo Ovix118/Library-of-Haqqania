@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { GoogleGenAI, Type } from "@google/genai";
-import { SUBJECTS } from "@/lib/supabase";
+import { GoogleGenAI } from "@google/genai";
 import { ADMIN_SESSION_COOKIE, verifySupabaseAdminToken } from "@/lib/admin-auth";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
@@ -18,11 +17,11 @@ const SCAN_RATE_WINDOW_MS = 10 * 60 * 1000; // per 10 minutes
 
 type ExtractedBookCover = {
   title: string | null;
+  title_en: string;
   author: string | null;
+  author_en: string;
   publisher: string | null;
-  subject: string | null;
-  volumes: string | null;
-  print_type: string | null;
+  language: string | null;
 };
 
 function cleanNullableString(val: unknown): string | null {
@@ -32,6 +31,10 @@ function cleanNullableString(val: unknown): string | null {
     .trim();
   if (!s || s.toLowerCase() === "null" || s.toLowerCase() === "n/a") return null;
   return s.slice(0, 300);
+}
+
+function cleanRequiredString(val: unknown): string {
+  return cleanNullableString(val) ?? "";
 }
 
 function matchesImageMagicBytes(buf: Buffer, mimeType: string): boolean {
@@ -204,6 +207,10 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  if (request.signal.aborted) {
+    return NextResponse.json({ code: "ABORTED", error: "Request cancelled." }, { status: 499 });
+  }
+
   const ai = new GoogleGenAI({
     apiKey,
     httpOptions: {
@@ -213,92 +220,93 @@ export async function POST(request: NextRequest) {
     },
   });
 
-  const subjectList = SUBJECTS.join("، ");
-  const promptText = [
-    "Examine this photograph of a book cover (which may be in Urdu, Arabic, Persian, Pashto, or English).",
-    "Extract ONLY the bibliographic details that are clearly visible on the cover.",
-    "Rules:",
-    "- title: Full book title exactly as printed on the cover, preserving original script (Urdu/Arabic/English). Return null if unreadable.",
-    "- author: Author, compiler, or commentator name if visibly printed on the cover; otherwise null.",
-    "- publisher: Publisher / Maktaba / Dar al-Nashr name if visibly printed on the cover; otherwise null.",
-    `- subject: Best matching subject category ONLY if clearly evident from the title or cover text. Prefer one of the library's Urdu subject names when applicable (${subjectList}), or another concise subject (e.g. طب، نحو و صرف) if clearly indicated; otherwise null.`,
-    "- volumes: Volume number or total volumes ONLY if printed on the cover (e.g. 'جلد اول', '2', '4'); otherwise null.",
-    "- print_type: Print edition, city/press edition, or manuscript label ONLY if printed on the cover (e.g. 'بیروت', 'دیوبند', 'قدیمی', 'مطبوعہ', 'قلمی'); otherwise null.",
-    "- NEVER guess, invent, or fill in details that are not visible on the cover. Use null for missing fields.",
-  ].join("\n");
+  const promptText =
+    "Read this book cover and return JSON in one pass:\n" +
+    "- title: printed title in original script ('' if unreadable)\n" +
+    "- title_en: REQUIRED Roman-Urdu/English transliteration of title (e.g. 'Farsi Zaban Ka Asaan Qaida'; '' only if no title)\n" +
+    "- author: printed author/compiler in original script ('' if absent)\n" +
+    "- author_en: REQUIRED Roman-Urdu/English transliteration of author ('' only if no author)\n" +
+    "- publisher: printed publisher/maktaba in original script ('' if absent)\n" +
+    "- language: one of 'Urdu', 'Arabic', 'Persian', 'Pashto', 'English', or ''\n" +
+    "Never invent missing facts; return '' for absent fields.";
 
   const runExtraction = async () =>
-    ai.models.generateContent({
+    ai.interactions.create({
       model: "gemini-3.5-flash-lite",
-      contents: {
-        parts: [
-          {
-            inlineData: {
-              mimeType,
-              data: base64Data,
-            },
-          },
-          { text: promptText },
-        ],
+      input: [
+        {
+          type: "image",
+          mime_type: mimeType,
+          data: base64Data,
+        },
+        {
+          type: "text",
+          text: promptText,
+        },
+      ],
+      system_instruction:
+        "Fast Islamic book-cover OCR and Roman-Urdu/English transliterator. Return concise JSON only without inventing unseen fields.",
+      generation_config: {
+        thinking_level: "minimal",
       },
-      config: {
-        systemInstruction:
-          "You are an expert Islamic library cataloguer skilled in reading Urdu Nastaliq, Arabic Naskh/Thuluth, Persian, and English book covers. Never hallucinate or fabricate unseen metadata; return null for any field not clearly visible on the cover.",
-        responseMimeType: "application/json",
-        responseSchema: {
-          type: Type.OBJECT,
+      response_format: {
+        type: "text",
+        mime_type: "application/json",
+        schema: {
+          type: "object",
           properties: {
             title: {
-              type: Type.STRING,
-              nullable: true,
-              description: "Full book title exactly as printed on the cover in its original script, or null if not visible.",
+              type: "string",
+              description: "Book title in original script, or '' if unreadable.",
+            },
+            title_en: {
+              type: "string",
+              description: "Required English/Roman-Urdu transliteration of title; '' only if no title visible.",
             },
             author: {
-              type: Type.STRING,
-              nullable: true,
-              description: "Author or commentator name if visibly printed on the cover, otherwise null.",
+              type: "string",
+              description: "Author name in original script, or '' if not visible.",
+            },
+            author_en: {
+              type: "string",
+              description: "Required English/Roman-Urdu transliteration of author; '' only if no author visible.",
             },
             publisher: {
-              type: Type.STRING,
-              nullable: true,
-              description: "Publisher or Maktaba name if visibly printed on the cover, otherwise null.",
+              type: "string",
+              description: "Publisher/Maktaba in original script, or '' if not visible.",
             },
-            subject: {
-              type: Type.STRING,
-              nullable: true,
-              description: "Best matching subject category if clearly evident from the cover, otherwise null.",
-            },
-            volumes: {
-              type: Type.STRING,
-              nullable: true,
-              description: "Volume number or volume count printed on the cover, otherwise null.",
-            },
-            print_type: {
-              type: Type.STRING,
-              nullable: true,
-              description: "Edition or print type printed on the cover (e.g. بیروت, دیوبند, قدیمی, مطبوعہ, قلمی), otherwise null.",
+            language: {
+              type: "string",
+              description: "Detected language: Urdu, Arabic, Persian, Pashto, English, or ''.",
             },
           },
-          required: ["title", "author", "publisher", "subject", "volumes", "print_type"],
+          required: ["title", "title_en", "author", "author_en", "publisher", "language"],
         },
       },
+      store: false,
     });
 
   try {
-    let response;
+    let interaction;
     try {
-      response = await runExtraction();
+      interaction = await runExtraction();
     } catch (firstErr) {
+      if (request.signal.aborted) {
+        return NextResponse.json({ code: "ABORTED", error: "Request cancelled." }, { status: 499 });
+      }
       const msg = String((firstErr as Error)?.message ?? firstErr);
       if (/429|503|unavailable|overloaded/i.test(msg)) {
-        await new Promise((r) => setTimeout(r, 900));
-        response = await runExtraction();
+        await new Promise((r) => setTimeout(r, 600));
+        if (request.signal.aborted) {
+          return NextResponse.json({ code: "ABORTED", error: "Request cancelled." }, { status: 499 });
+        }
+        interaction = await runExtraction();
       } else {
         throw firstErr;
       }
     }
 
-    const rawText = (response.text ?? "").trim();
+    const rawText = (interaction.output_text ?? "").trim();
     if (!rawText) {
       console.error("[extract-book-cover] Empty text response from Gemini.");
       return NextResponse.json(
@@ -310,11 +318,11 @@ export async function POST(request: NextRequest) {
     const parsed = JSON.parse(rawText) as Record<string, unknown>;
     const extracted: ExtractedBookCover = {
       title: cleanNullableString(parsed.title),
+      title_en: cleanRequiredString(parsed.title_en),
       author: cleanNullableString(parsed.author),
+      author_en: cleanRequiredString(parsed.author_en),
       publisher: cleanNullableString(parsed.publisher),
-      subject: cleanNullableString(parsed.subject),
-      volumes: cleanNullableString(parsed.volumes),
-      print_type: cleanNullableString(parsed.print_type),
+      language: cleanNullableString(parsed.language),
     };
 
     return NextResponse.json({ data: extracted });

@@ -2,18 +2,20 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { supabase, Book, BOOK_COLUMNS } from "@/lib/supabase";
+import { supabase, Book, BOOK_COLUMNS, isSupabaseConfigured } from "@/lib/supabase";
 import { useI18n } from "@/lib/i18n";
 import { inferBookLanguage, saveOcrBookDraft } from "@/lib/ocr-draft";
 
 type ExtractedCoverData = {
   title: string | null;
+  title_en?: string | null;
   author: string | null;
+  author_en?: string | null;
   publisher: string | null;
-  subject: string | null;
-  volumes: string | null;
-  print_type: string | null;
   language?: string | null;
+  subject?: string | null;
+  volumes?: string | null;
+  print_type?: string | null;
 };
 
 type ScanModalState =
@@ -35,8 +37,9 @@ async function compressCoverToJpeg(
       el.src = objectUrl;
     });
 
-    const maxWidth = 1200;
-    const scale = img.naturalWidth > maxWidth ? maxWidth / img.naturalWidth : 1;
+    const maxSide = 1024;
+    const longestSide = Math.max(img.naturalWidth, img.naturalHeight);
+    const scale = longestSide > maxSide ? maxSide / longestSide : 1;
     const targetW = Math.max(1, Math.round(img.naturalWidth * scale));
     const targetH = Math.max(1, Math.round(img.naturalHeight * scale));
 
@@ -47,12 +50,12 @@ async function compressCoverToJpeg(
     if (!ctx) throw new Error("Canvas context unavailable.");
     ctx.drawImage(img, 0, 0, targetW, targetH);
 
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.75);
     const base64 = dataUrl.replace(/^data:image\/jpeg;base64,/, "");
 
     // Create a compact preview data URL safe for sessionStorage draft transfer
-    const draftMaxWidth = 640;
-    const draftScale = img.naturalWidth > draftMaxWidth ? draftMaxWidth / img.naturalWidth : 1;
+    const draftMaxSide = 640;
+    const draftScale = longestSide > draftMaxSide ? draftMaxSide / longestSide : 1;
     const draftW = Math.max(1, Math.round(img.naturalWidth * draftScale));
     const draftH = Math.max(1, Math.round(img.naturalHeight * draftScale));
     let coverDataUrl = dataUrl;
@@ -63,7 +66,7 @@ async function compressCoverToJpeg(
       const draftCtx = draftCanvas.getContext("2d");
       if (draftCtx) {
         draftCtx.drawImage(img, 0, 0, draftW, draftH);
-        coverDataUrl = draftCanvas.toDataURL("image/jpeg", 0.76);
+        coverDataUrl = draftCanvas.toDataURL("image/jpeg", 0.75);
       }
     }
 
@@ -71,7 +74,7 @@ async function compressCoverToJpeg(
       canvas.toBlob(
         (b) => (b ? resolve(b) : reject(new Error("Could not encode JPEG."))),
         "image/jpeg",
-        0.8
+        0.75
       );
     });
     const previewUrl = URL.createObjectURL(blob);
@@ -81,65 +84,228 @@ async function compressCoverToJpeg(
   }
 }
 
+const MATCH_STOPWORDS = new Set([
+  "کتاب",
+  "شرح",
+  "ترجمہ",
+  "جلد",
+  "حصہ",
+  "کا",
+  "کی",
+  "کے",
+  "میں",
+  "اور",
+  "فی",
+  "من",
+  "علی",
+  "عن",
+  "ال",
+  "مولانا",
+  "حضرت",
+  "صاحب",
+  "علامہ",
+  "الشیخ",
+  "kitab",
+  "sharh",
+  "tarjuma",
+  "jild",
+  "ka",
+  "ki",
+  "ke",
+  "mein",
+  "aur",
+  "al",
+  "ul",
+  "fi",
+  "of",
+  "the",
+  "and",
+  "in",
+  "maulana",
+  "hazrat",
+  "sahab",
+  "allama",
+  "sheikh",
+]);
+
 function normalizeForCompare(text: string | null | undefined): string {
   if (!text) return "";
   return text
     .toLowerCase()
     .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, "") // strip Arabic diacritics
     .replace(/[أإآ]/g, "ا")
-    .replace(/ى/g, "ی")
-    .replace(/ي/g, "ی")
+    .replace(/[ىيئ]/g, "ی")
+    .replace(/ؤ/g, "و")
     .replace(/ك/g, "ک")
     .replace(/ة/g, "ہ")
+    .replace(/['’`-]/g, " ")
     .replace(/[^\p{L}\p{N}\s]/gu, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
 
-function scoreBookMatch(book: Book, extractedTitle: string, extractedAuthor: string): number {
-  const normBookTitle = normalizeForCompare(book.title);
-  const normBookRoman = normalizeForCompare(book.title_roman);
-  const normBookAuthor = normalizeForCompare(book.author);
-  const normTitle = normalizeForCompare(extractedTitle);
-  const normAuthor = normalizeForCompare(extractedAuthor);
-
-  let score = 0;
-  if (normTitle) {
-    if (normBookTitle === normTitle || normBookRoman === normTitle) {
-      score += 100;
-    } else if (normBookTitle.includes(normTitle) || normTitle.includes(normBookTitle)) {
-      score += 60;
-    } else if (normBookRoman && (normBookRoman.includes(normTitle) || normTitle.includes(normBookRoman))) {
-      score += 50;
-    } else {
-      const titleWords = normTitle.split(" ").filter((w) => w.length >= 2);
-      const bookWords = new Set([...normBookTitle.split(" "), ...normBookRoman.split(" ")]);
-      let wordHits = 0;
-      for (const w of titleWords) {
-        if (bookWords.has(w)) wordHits += 1;
-      }
-      score += wordHits * 15;
-    }
-  }
-
-  if (normAuthor && normBookAuthor) {
-    if (normBookAuthor.includes(normAuthor) || normAuthor.includes(normBookAuthor)) {
-      score += 30;
-    } else {
-      const authorWords = normAuthor.split(" ").filter((w) => w.length >= 2);
-      for (const w of authorWords) {
-        if (normBookAuthor.includes(w)) score += 8;
-      }
-    }
-  }
-
-  return score;
+function normalizeRomanFuzzy(text: string): string {
+  return text
+    .replace(/([aeiou])\1+/g, "$1")
+    .replace(/\b(?:al|ul|el)\s+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
 
-async function searchBooksForCover(extracted: ExtractedCoverData): Promise<Book[]> {
-  const title = (extracted.title ?? "").trim();
-  const author = (extracted.author ?? "").trim();
-  if (!title && !author) return [];
+function diceSimilarity(a: string, b: string): number {
+  if (!a || !b) return 0;
+  if (a === b) return 1;
+  if (a.length < 2 || b.length < 2) return 0;
+  const bigramsA = new Map<string, number>();
+  for (let i = 0; i < a.length - 1; i++) {
+    const bg = a.slice(i, i + 2);
+    bigramsA.set(bg, (bigramsA.get(bg) ?? 0) + 1);
+  }
+  let hits = 0;
+  for (let i = 0; i < b.length - 1; i++) {
+    const bg = b.slice(i, i + 2);
+    const cnt = bigramsA.get(bg) ?? 0;
+    if (cnt > 0) {
+      hits += 1;
+      bigramsA.set(bg, cnt - 1);
+    }
+  }
+  return (2 * hits) / (a.length - 1 + (b.length - 1));
+}
+
+function getSignificantTokens(norm: string): string[] {
+  return norm
+    .split(" ")
+    .filter((w) => w.length >= 2 && !MATCH_STOPWORDS.has(w));
+}
+
+function scorePair(query: string, candidate: string, isRoman: boolean): number {
+  if (!query || !candidate) return 0;
+  const qNorm = isRoman ? normalizeRomanFuzzy(query) : query;
+  const cNorm = isRoman ? normalizeRomanFuzzy(candidate) : candidate;
+  if (!qNorm || !cNorm) return 0;
+
+  if (qNorm === cNorm) return 120;
+  if (qNorm.length >= 4 && cNorm.length >= 4 && (cNorm.includes(qNorm) || qNorm.includes(cNorm))) {
+    const ratio = Math.min(qNorm.length, cNorm.length) / Math.max(qNorm.length, cNorm.length);
+    if (ratio >= 0.45 || Math.min(qNorm.length, cNorm.length) >= 6) {
+      return 75;
+    }
+  }
+
+  const qTokens = getSignificantTokens(qNorm);
+  const cTokens = new Set(getSignificantTokens(cNorm));
+  let tokenScore = 0;
+  if (qTokens.length > 0 && cTokens.size > 0) {
+    let hits = 0;
+    for (const tok of qTokens) {
+      if (cTokens.has(tok)) {
+        hits += 1;
+      } else if (tok.length >= 4) {
+        for (const cTok of cTokens) {
+          if (cTok.length >= 4 && (cTok.includes(tok) || tok.includes(cTok))) {
+            hits += 0.75;
+            break;
+          }
+        }
+      }
+    }
+    const overlapRatio = hits / Math.max(qTokens.length, 1);
+    if (hits >= 2 || (hits >= 1 && overlapRatio >= 0.5)) {
+      tokenScore = Math.round(overlapRatio * 65);
+    }
+  }
+
+  const dice = diceSimilarity(qNorm, cNorm);
+  const diceScore = dice >= 0.58 ? Math.round(dice * 78) : 0;
+  return Math.max(tokenScore, diceScore);
+}
+
+type PreparedQuery = {
+  titles: { text: string; isRoman: boolean }[];
+  authors: { text: string; isRoman: boolean }[];
+};
+
+function prepareExtractedQuery(extracted: ExtractedCoverData): PreparedQuery {
+  const titles: { text: string; isRoman: boolean }[] = [];
+  const authors: { text: string; isRoman: boolean }[] = [];
+
+  const tNative = normalizeForCompare(extracted.title);
+  const tEn = normalizeForCompare(extracted.title_en);
+  if (tNative) titles.push({ text: tNative, isRoman: /^[a-z0-9\s]+$/.test(tNative) });
+  if (tEn && tEn !== tNative) titles.push({ text: tEn, isRoman: true });
+
+  const aNative = normalizeForCompare(extracted.author);
+  const aEn = normalizeForCompare(extracted.author_en);
+  if (aNative) authors.push({ text: aNative, isRoman: /^[a-z0-9\s]+$/.test(aNative) });
+  if (aEn && aEn !== aNative) authors.push({ text: aEn, isRoman: true });
+
+  return { titles, authors };
+}
+
+function scoreBookMatch(book: Book, prepared: PreparedQuery): number {
+  const bookTitle = normalizeForCompare(book.title);
+  const bookTitleRoman = normalizeForCompare(book.title_roman);
+  const bookAuthor = normalizeForCompare(book.author);
+  const bookAuthorRoman = normalizeForCompare(book.author_roman);
+
+  let bestTitleScore = 0;
+  for (const qTitle of prepared.titles) {
+    if (bookTitle) {
+      bestTitleScore = Math.max(bestTitleScore, scorePair(qTitle.text, bookTitle, qTitle.isRoman));
+    }
+    if (bookTitleRoman) {
+      bestTitleScore = Math.max(bestTitleScore, scorePair(qTitle.text, bookTitleRoman, true));
+    }
+  }
+
+  let bestAuthorScore = 0;
+  for (const qAuthor of prepared.authors) {
+    if (bookAuthor) {
+      bestAuthorScore = Math.max(bestAuthorScore, scorePair(qAuthor.text, bookAuthor, qAuthor.isRoman));
+    }
+    if (bookAuthorRoman) {
+      bestAuthorScore = Math.max(bestAuthorScore, scorePair(qAuthor.text, bookAuthorRoman, true));
+    }
+  }
+
+  // Require meaningful title confidence whenever title was extracted to avoid author-only false positives
+  if (prepared.titles.length > 0 && bestTitleScore < 35) {
+    return 0;
+  }
+
+  const authorBonus = bestAuthorScore >= 60 ? 30 : bestAuthorScore >= 35 ? 16 : 0;
+  if (prepared.titles.length === 0) {
+    return bestAuthorScore >= 55 ? bestAuthorScore : 0;
+  }
+
+  return bestTitleScore + authorBonus;
+}
+
+function findLocalBookMatches(books: Book[], extracted: ExtractedCoverData): Book[] {
+  if (books.length === 0) return [];
+  const prepared = prepareExtractedQuery(extracted);
+  if (prepared.titles.length === 0 && prepared.authors.length === 0) return [];
+
+  const ranked: { book: Book; score: number }[] = [];
+  for (const book of books) {
+    const score = scoreBookMatch(book, prepared);
+    if (score >= 42) {
+      ranked.push({ book, score });
+    }
+  }
+
+  ranked.sort((a, b) => b.score - a.score);
+  return ranked.slice(0, 3).map((item) => item.book);
+}
+
+async function searchBooksForCover(extracted: ExtractedCoverData, signal?: AbortSignal): Promise<Book[]> {
+  const title = (extracted.title || "").trim();
+  const titleEn = (extracted.title_en || "").trim();
+  const author = (extracted.author || "").trim();
+  const authorEn = (extracted.author_en || "").trim();
+  if (!title && !titleEn && !author && !authorEn) return [];
+  if (signal?.aborted) return [];
 
   const candidateMap = new Map<string, Book>();
   const addRows = (rows: Book[] | null | undefined) => {
@@ -151,13 +317,15 @@ async function searchBooksForCover(extracted: ExtractedCoverData): Promise<Book[
   };
 
   const queriesToRun: Promise<void>[] = [];
+  const primaryTitle = title || titleEn;
 
-  if (title) {
+  if (primaryTitle) {
     queriesToRun.push(
       (async () => {
         try {
+          if (signal?.aborted) return;
           const { data } = await supabase.rpc("search_books", {
-            q: title,
+            q: primaryTitle,
             f_subject: null,
             f_language: null,
             only_available: false,
@@ -170,51 +338,43 @@ async function searchBooksForCover(extracted: ExtractedCoverData): Promise<Book[
         } catch {}
       })()
     );
-
-    const safeTitle = title.replace(/[,()]/g, " ").trim();
-    if (safeTitle) {
-      queriesToRun.push(
-        (async () => {
-          try {
-            const { data } = await supabase
-              .from("books")
-              .select(BOOK_COLUMNS)
-              .or(`title.ilike.%${safeTitle}%,title_roman.ilike.%${safeTitle}%`)
-              .limit(12);
-            addRows(data as Book[] | null);
-          } catch {}
-        })()
-      );
-    }
-
-    // Also try shortened main phrase (before colon/dash) or first 3 words if title is long
-    const shortPhrase = title.split(/[:\-—،]/)[0]?.trim() || "";
-    const firstWords = title.split(/\s+/).slice(0, 3).join(" ").trim();
-    for (const alt of [shortPhrase, firstWords]) {
-      const safeAlt = alt.replace(/[,()]/g, " ").trim();
-      if (safeAlt && safeAlt.length >= 3 && safeAlt !== safeTitle) {
-        queriesToRun.push(
-          (async () => {
-            try {
-              const { data } = await supabase
-                .from("books")
-                .select(BOOK_COLUMNS)
-                .or(`title.ilike.%${safeAlt}%,title_roman.ilike.%${safeAlt}%`)
-                .limit(10);
-              addRows(data as Book[] | null);
-            } catch {}
-          })()
-        );
-      }
-    }
   }
 
-  if (author) {
-    const safeAuthor = author.replace(/[,()]/g, " ").trim();
+  const titleTerms = new Set<string>();
+  for (const t of [title, titleEn]) {
+    const safe = t.replace(/[,()]/g, " ").trim();
+    if (safe) titleTerms.add(safe);
+    const shortPhrase = t.split(/[:\-—،]/)[0]?.trim() || "";
+    const safeShort = shortPhrase.replace(/[,()]/g, " ").trim();
+    if (safeShort && safeShort.length >= 3) titleTerms.add(safeShort);
+    const firstWords = t.split(/\s+/).slice(0, 3).join(" ").trim();
+    const safeWords = firstWords.replace(/[,()]/g, " ").trim();
+    if (safeWords && safeWords.length >= 3) titleTerms.add(safeWords);
+  }
+
+  for (const term of titleTerms) {
+    queriesToRun.push(
+      (async () => {
+        try {
+          if (signal?.aborted) return;
+          const { data } = await supabase
+            .from("books")
+            .select(BOOK_COLUMNS)
+            .or(`title.ilike.%${term}%,title_roman.ilike.%${term}%`)
+            .limit(10);
+          addRows(data as Book[] | null);
+        } catch {}
+      })()
+    );
+  }
+
+  for (const a of [author, authorEn]) {
+    const safeAuthor = a.replace(/[,()]/g, " ").trim();
     if (safeAuthor && safeAuthor.length >= 3) {
       queriesToRun.push(
         (async () => {
           try {
+            if (signal?.aborted) return;
             const { data } = await supabase
               .from("books")
               .select(BOOK_COLUMNS)
@@ -228,21 +388,25 @@ async function searchBooksForCover(extracted: ExtractedCoverData): Promise<Book[
   }
 
   await Promise.all(queriesToRun);
+  if (signal?.aborted) return [];
 
   const candidates = [...candidateMap.values()];
   if (candidates.length === 0) return [];
 
+  const prepared = prepareExtractedQuery(extracted);
   const ranked = candidates
-    .map((book) => ({ book, score: scoreBookMatch(book, title, author) }))
-    .filter((item) => item.score > 0 || candidates.length <= 3)
+    .map((book) => ({ book, score: scoreBookMatch(book, prepared) }))
+    .filter((item) => item.score >= 38)
     .sort((a, b) => b.score - a.score);
 
   return ranked.slice(0, 3).map((item) => item.book);
 }
 
 export default function PublicCoverRackScanner({
+  books = [],
   onSearchManually,
 }: {
+  books?: Book[];
   onSearchManually: (queryText: string) => void;
 }) {
   const { t, lang, numLocale } = useI18n();
@@ -250,6 +414,10 @@ export default function PublicCoverRackScanner({
   const inputRef = useRef<HTMLInputElement | null>(null);
   const [modal, setModal] = useState<ScanModalState>({ kind: "closed" });
   const previewRef = useRef<string | null>(null);
+  const booksRef = useRef<Book[]>(books);
+  booksRef.current = books;
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const scanSeqRef = useRef(0);
 
   const revokePreview = () => {
     if (previewRef.current) {
@@ -260,6 +428,7 @@ export default function PublicCoverRackScanner({
 
   useEffect(() => {
     return () => {
+      abortControllerRef.current?.abort();
       revokePreview();
     };
   }, []);
@@ -276,17 +445,21 @@ export default function PublicCoverRackScanner({
   }, [modal.kind]);
 
   const closeModal = () => {
+    abortControllerRef.current?.abort();
+    scanSeqRef.current += 1;
     setModal({ kind: "closed" });
     revokePreview();
   };
 
   const triggerCamera = () => {
-    if (modal.kind === "scanning") return;
     inputRef.current?.click();
   };
 
   const handleFileSelected = async (file?: File) => {
-    if (!file || modal.kind === "scanning") return;
+    if (!file) return;
+
+    abortControllerRef.current?.abort();
+    const seq = ++scanSeqRef.current;
 
     if (!file.type.startsWith("image/") || file.size > 20 * 1024 * 1024) {
       setModal({ kind: "error", previewUrl: null, message: t("scanErrImage") });
@@ -294,15 +467,24 @@ export default function PublicCoverRackScanner({
       return;
     }
 
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
     setModal({ kind: "scanning", previewUrl: null });
 
     try {
       const compressed = await compressCoverToJpeg(file);
+      if (seq !== scanSeqRef.current || controller.signal.aborted) {
+        URL.revokeObjectURL(compressed.previewUrl);
+        return;
+      }
+
       revokePreview();
       previewRef.current = compressed.previewUrl;
       setModal({ kind: "scanning", previewUrl: compressed.previewUrl });
 
       const { data: sessionData } = await supabase.auth.getSession();
+      if (seq !== scanSeqRef.current || controller.signal.aborted) return;
+
       const accessToken = sessionData.session?.access_token;
       const headers: Record<string, string> = { "Content-Type": "application/json" };
       if (accessToken) {
@@ -312,17 +494,22 @@ export default function PublicCoverRackScanner({
       const res = await fetch("/api/extract-book-cover", {
         method: "POST",
         headers,
+        signal: controller.signal,
         body: JSON.stringify({
           imageBase64: compressed.base64,
           mimeType: "image/jpeg",
         }),
       });
 
+      if (seq !== scanSeqRef.current || controller.signal.aborted) return;
+
       const payload = (await res.json().catch(() => ({}))) as {
         data?: ExtractedCoverData;
         code?: string;
         error?: string;
       };
+
+      if (seq !== scanSeqRef.current || controller.signal.aborted) return;
 
       if (!res.ok || !payload.data) {
         let msg = t("scanError");
@@ -340,7 +527,7 @@ export default function PublicCoverRackScanner({
       }
 
       const extracted = payload.data;
-      if (!extracted.title && !extracted.author) {
+      if (!extracted.title && !extracted.title_en && !extracted.author && !extracted.author_en) {
         setModal({
           kind: "error",
           previewUrl: compressed.previewUrl,
@@ -349,23 +536,70 @@ export default function PublicCoverRackScanner({
         return;
       }
 
-      const matches = await searchBooksForCover(extracted);
-      if (matches.length > 0) {
+      // 1. Local-first: immediate fuzzy matching (Urdu + English transliteration) against in-memory catalog
+      const localMatches = findLocalBookMatches(booksRef.current, extracted);
+      const isOnline = typeof navigator === "undefined" || navigator.onLine !== false;
+
+      if (localMatches.length > 0) {
         setModal({
           kind: "matched",
           previewUrl: compressed.previewUrl,
           extracted,
-          matches,
+          matches: localMatches,
         });
-      } else {
-        setModal({
-          kind: "nomatch",
-          previewUrl: compressed.previewUrl,
-          coverDataUrl: compressed.coverDataUrl,
-          extracted,
-        });
+
+        // Optimistically keep UI instant; quietly refresh matched IDs from Supabase if online
+        if (isOnline && isSupabaseConfigured) {
+          void (async () => {
+            try {
+              const ids = localMatches.map((b) => b.id);
+              const { data } = await supabase.from("books").select(BOOK_COLUMNS).in("id", ids);
+              if (seq !== scanSeqRef.current || controller.signal.aborted || !data?.length) return;
+              const freshById = new Map((data as Book[]).map((b) => [b.id, b]));
+              const updatedMatches = localMatches.map((m) => freshById.get(m.id) ?? m);
+              setModal((prev) =>
+                prev.kind === "matched" && seq === scanSeqRef.current
+                  ? { ...prev, matches: updatedMatches }
+                  : prev
+              );
+            } catch {
+              // Keep optimistic local matches silently
+            }
+          })();
+        }
+        return;
       }
-    } catch {
+
+      // 2. Secondary online lookup ONLY when local catalog has no confident match
+      if (isOnline && isSupabaseConfigured) {
+        const remoteMatches = await searchBooksForCover(extracted, controller.signal);
+        if (seq !== scanSeqRef.current || controller.signal.aborted) return;
+
+        if (remoteMatches.length > 0) {
+          setModal({
+            kind: "matched",
+            previewUrl: compressed.previewUrl,
+            extracted,
+            matches: remoteMatches,
+          });
+          return;
+        }
+      }
+
+      setModal({
+        kind: "nomatch",
+        previewUrl: compressed.previewUrl,
+        coverDataUrl: compressed.coverDataUrl,
+        extracted,
+      });
+    } catch (err) {
+      if (
+        controller.signal.aborted ||
+        seq !== scanSeqRef.current ||
+        (err as Error)?.name === "AbortError"
+      ) {
+        return;
+      }
       setModal({ kind: "error", previewUrl: previewRef.current, message: t("scanError") });
     } finally {
       if (inputRef.current) inputRef.current.value = "";
@@ -458,6 +692,22 @@ export default function PublicCoverRackScanner({
                 <p className="nastaliq mt-4 text-lg font-bold text-green-900">
                   {t("publicScanLoading")}
                 </p>
+                <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+                  <button
+                    type="button"
+                    onClick={triggerCamera}
+                    className="rounded-lg border border-green-800 bg-card px-3.5 py-1.5 text-xs font-semibold text-green-900 transition hover:bg-gold-soft/45"
+                  >
+                    {t("publicScanAnother")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={closeModal}
+                    className="rounded-lg border border-line px-3.5 py-1.5 text-xs text-muted transition hover:bg-paper"
+                  >
+                    {t("cancel")}
+                  </button>
+                </div>
               </div>
             )}
 
@@ -628,7 +878,9 @@ export default function PublicCoverRackScanner({
                       });
                       saveOcrBookDraft({
                         title: modal.extracted.title,
+                        title_en: modal.extracted.title_en ?? null,
                         author: modal.extracted.author,
+                        author_en: modal.extracted.author_en ?? null,
                         publisher: modal.extracted.publisher,
                         language: detectedLanguage,
                         coverDataUrl: modal.coverDataUrl,

@@ -514,7 +514,7 @@ export default function Catalogue() {
               aria-label={t("searchPh")}
             />
           </div>
-          <PublicCoverRackScanner onSearchManually={(queryText) => setQ(queryText)} />
+          <PublicCoverRackScanner books={catalogBooks} onSearchManually={(queryText) => setQ(queryText)} />
         </div>
         <div className="mx-auto mt-5 grid max-w-2xl grid-cols-3 gap-2 text-center">
           {[[t("titles"), stats.titles], [t("copies"), stats.copies], [t("availableNow"), stats.available]].map(([label, val]) => (

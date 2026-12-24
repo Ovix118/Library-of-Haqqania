@@ -5,11 +5,14 @@ import { useI18n } from "@/lib/i18n";
 
 export type ExtractedCoverData = {
   title: string | null;
+  title_en?: string | null;
   author: string | null;
+  author_en?: string | null;
   publisher: string | null;
-  subject: string | null;
-  volumes: string | null;
-  print_type: string | null;
+  language?: string | null;
+  subject?: string | null;
+  volumes?: string | null;
+  print_type?: string | null;
 };
 
 type BookCoverScannerProps = {
@@ -29,8 +32,9 @@ async function compressCoverToJpeg(file: File): Promise<{ base64: string; jpegFi
       el.src = objectUrl;
     });
 
-    const maxWidth = 1200;
-    const scale = img.naturalWidth > maxWidth ? maxWidth / img.naturalWidth : 1;
+    const maxSide = 1024;
+    const longestSide = Math.max(img.naturalWidth, img.naturalHeight);
+    const scale = longestSide > maxSide ? maxSide / longestSide : 1;
     const targetW = Math.max(1, Math.round(img.naturalWidth * scale));
     const targetH = Math.max(1, Math.round(img.naturalHeight * scale));
 
@@ -41,14 +45,14 @@ async function compressCoverToJpeg(file: File): Promise<{ base64: string; jpegFi
     if (!ctx) throw new Error("Canvas context unavailable.");
     ctx.drawImage(img, 0, 0, targetW, targetH);
 
-    const dataUrl = canvas.toDataURL("image/jpeg", 0.8);
+    const dataUrl = canvas.toDataURL("image/jpeg", 0.75);
     const base64 = dataUrl.replace(/^data:image\/jpeg;base64,/, "");
 
     const blob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob(
         (b) => (b ? resolve(b) : reject(new Error("Could not encode JPEG."))),
         "image/jpeg",
-        0.8
+        0.75
       );
     });
     const jpegFile = new File([blob], "scanned-cover.jpg", { type: "image/jpeg" });
@@ -77,6 +81,8 @@ export default function BookCoverScanner({
   const [volumeNote, setVolumeNote] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState("");
   const [appliedCover, setAppliedCover] = useState(false);
+  const abortControllerRef = useRef<AbortController | null>(null);
+  const scanSeqRef = useRef(0);
 
   useEffect(() => {
     return () => {
@@ -84,24 +90,42 @@ export default function BookCoverScanner({
     };
   }, [previewUrl]);
 
+  useEffect(() => {
+    return () => {
+      abortControllerRef.current?.abort();
+    };
+  }, []);
+
   const handleFileSelected = async (file?: File) => {
-    if (!file || scanning) return;
+    if (!file) return;
+
+    abortControllerRef.current?.abort();
+    const seq = ++scanSeqRef.current;
+
     setErrorMsg("");
     setStatusMsg("");
     setVolumeNote(null);
     setAppliedCover(false);
 
     if (!file.type.startsWith("image/") || file.size > 20 * 1024 * 1024) {
+      setScanning(false);
       setErrorMsg(t("scanErrImage"));
       if (cameraInputRef.current) cameraInputRef.current.value = "";
       if (uploadInputRef.current) uploadInputRef.current.value = "";
       return;
     }
 
+    const controller = new AbortController();
+    abortControllerRef.current = controller;
     setScanning(true);
 
     try {
       const compressed = await compressCoverToJpeg(file);
+      if (seq !== scanSeqRef.current || controller.signal.aborted) {
+        URL.revokeObjectURL(compressed.previewUrl);
+        return;
+      }
+
       setPreviewUrl((prev) => {
         if (prev) URL.revokeObjectURL(prev);
         return compressed.previewUrl;
@@ -109,6 +133,8 @@ export default function BookCoverScanner({
       setCapturedFile(compressed.jpegFile);
 
       const { data: sessionData } = await supabase.auth.getSession();
+      if (seq !== scanSeqRef.current || controller.signal.aborted) return;
+
       const accessToken = sessionData.session?.access_token;
       const headers: Record<string, string> = { "Content-Type": "application/json" };
       if (accessToken) {
@@ -118,17 +144,22 @@ export default function BookCoverScanner({
       const res = await fetch("/api/extract-book-cover", {
         method: "POST",
         headers,
+        signal: controller.signal,
         body: JSON.stringify({
           imageBase64: compressed.base64,
           mimeType: "image/jpeg",
         }),
       });
 
+      if (seq !== scanSeqRef.current || controller.signal.aborted) return;
+
       const payload = (await res.json().catch(() => ({}))) as {
         data?: ExtractedCoverData;
         code?: string;
         error?: string;
       };
+
+      if (seq !== scanSeqRef.current || controller.signal.aborted) return;
 
       if (!res.ok || !payload.data) {
         if (payload.code === "UNAUTHORIZED" || res.status === 401 || res.status === 403) {
@@ -148,8 +179,11 @@ export default function BookCoverScanner({
       const extracted = payload.data;
       const foundAny = Boolean(
         extracted.title ||
+          extracted.title_en ||
           extracted.author ||
+          extracted.author_en ||
           extracted.publisher ||
+          extracted.language ||
           extracted.subject ||
           extracted.volumes ||
           extracted.print_type
@@ -165,10 +199,19 @@ export default function BookCoverScanner({
       if (extracted.volumes) {
         setVolumeNote(extracted.volumes);
       }
-    } catch {
+    } catch (err) {
+      if (
+        controller.signal.aborted ||
+        seq !== scanSeqRef.current ||
+        (err as Error)?.name === "AbortError"
+      ) {
+        return;
+      }
       setErrorMsg(t("scanError"));
     } finally {
-      setScanning(false);
+      if (seq === scanSeqRef.current) {
+        setScanning(false);
+      }
       if (cameraInputRef.current) cameraInputRef.current.value = "";
       if (uploadInputRef.current) uploadInputRef.current.value = "";
     }
@@ -203,9 +246,8 @@ export default function BookCoverScanner({
         <div className="flex shrink-0 flex-wrap gap-2">
           <button
             type="button"
-            disabled={scanning}
             onClick={() => cameraInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-[#134E3A] px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-green-900 disabled:opacity-60 sm:text-sm"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-[#134E3A] px-3.5 py-2.5 text-xs font-semibold text-white transition hover:bg-green-900 sm:text-sm"
           >
             <svg className="h-4 w-4 shrink-0 text-[#D4AF37]" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M3 8a2 2 0 012-2h2l1.5-2h7L17 6h2a2 2 0 012 2v10a2 2 0 01-2 2H5a2 2 0 01-2-2V8z" />
@@ -216,9 +258,8 @@ export default function BookCoverScanner({
 
           <button
             type="button"
-            disabled={scanning}
             onClick={() => uploadInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#134E3A] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#134E3A] transition hover:bg-gold-soft/50 disabled:opacity-60 sm:text-sm"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#134E3A] bg-white px-3.5 py-2.5 text-xs font-semibold text-[#134E3A] transition hover:bg-gold-soft/50 sm:text-sm"
           >
             <svg className="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
