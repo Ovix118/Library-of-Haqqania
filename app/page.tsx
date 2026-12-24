@@ -504,14 +504,14 @@ export default function Catalogue() {
           <div className="relative min-w-0 flex-1">
             <svg className="pointer-events-none absolute top-1/2 h-5 w-5 -translate-y-1/2 text-muted ltr:left-4 rtl:right-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
             <input
-              id="catalog-search-query"
-              name="catalog-search-query"
+              id="catalog-search-input"
+              name="catalogSearch"
               type="search"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={t("searchPh")}
               className="w-full rounded-xl border-0 bg-card py-3.5 text-base text-ink shadow-lg placeholder:text-muted/70 ltr:pl-12 ltr:pr-4 rtl:pr-12 rtl:pl-4"
-              aria-label={t("searchPh")}
+              aria-label="Search books by title, author, or publisher"
             />
           </div>
           <PublicCoverRackScanner books={catalogBooks} onSearchManually={(queryText) => setQ(queryText)} />
@@ -548,8 +548,8 @@ export default function Catalogue() {
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <select
           id="catalog-language-filter"
-          name="catalog-language-filter"
-          aria-label={t("allLanguages")}
+          name="languageFilter"
+          aria-label="Filter by language"
           value={language ?? ""}
           onChange={(e) => setLanguage(e.target.value || null)}
           className="rounded-lg border border-line bg-card px-3 py-2 text-sm"
@@ -558,9 +558,9 @@ export default function Catalogue() {
           {languages.map((l) => <option key={l} value={l}>{lng(l)}</option>)}
         </select>
         <select
-          id="catalog-sort-order"
-          name="catalog-sort-order"
-          aria-label={t("sortTitle")}
+          id="catalog-sort-select"
+          name="sortBy"
+          aria-label="Sort books"
           value={sort}
           onChange={(e) => setSort(e.target.value as "title" | "new")}
           className="rounded-lg border border-line bg-card px-3 py-2 text-sm"
