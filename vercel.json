@@ -1,0 +1,8 @@
+{
+  "crons": [
+    {
+      "path": "/api/cron/refill-daily-hadiths",
+      "schedule": "0 19 * * *"
+    }
+  ]
+}

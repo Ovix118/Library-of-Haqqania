@@ -1,4 +1,4 @@
-const STATIC_CACHE = "haqqania-static-v8";
+const STATIC_CACHE = "haqqania-static-v9";
 const STATIC_PRECACHE_ASSETS = [
   "/favicon.ico",
   "/icons/icon-192x192.png",
@@ -77,12 +77,13 @@ function isExcludedRequest(request, url) {
     if (IS_DEV_HOST && url.pathname.startsWith("/_next/")) return true;
   }
 
-  // Never cache ANY Supabase or Auth/REST requests (Auth, PostgREST, RPC, Realtime, Storage, Edge Functions)
+  // Never cache ANY Supabase or Auth/REST requests (including daily_hadiths, books, Auth, RPC, Realtime, Storage, Edge Functions)
   if (
     url.hostname === "supabase.co" ||
     url.hostname.endsWith(".supabase.co") ||
     url.hostname.endsWith(".supabase.in") ||
     url.hostname.includes("supabase") ||
+    url.pathname.includes("daily_hadiths") ||
     url.pathname.startsWith("/auth/") ||
     url.pathname.startsWith("/rest/v1/") ||
     url.pathname.startsWith("/storage/v1/") ||

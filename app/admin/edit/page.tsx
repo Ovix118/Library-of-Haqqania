@@ -228,7 +228,6 @@ function Editor() {
       clean.volumes = f.volumes != null ? Math.max(1, Math.trunc(f.volumes)) : null;
       clean.year = f.year != null && Number.isFinite(f.year) ? Math.trunc(f.year) : null;
 
-      // Upload scanned OCR cover preview if present and user did not upload/remove cover
       if (!clean.cover_url && ocrCoverPreviewUrl) {
         const res = await fetch(ocrCoverPreviewUrl);
         const blob = await res.blob();
@@ -240,6 +239,9 @@ function Editor() {
           return setErr(uploadErr.message);
         }
         clean.cover_url = supabase.storage.from("covers").getPublicUrl(path).data.publicUrl;
+      }
+      if (clean.cover_url == null) {
+        delete clean.cover_url;
       }
 
       const { error } = id ? await supabase.from("books").update(clean).eq("id", id) : await supabase.from("books").insert(clean);

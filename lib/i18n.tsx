@@ -75,6 +75,8 @@ const dict = {
     en: "The catalog is currently empty — books will appear here once added.",
   },
   allBooksCard: { ur: "تمام کتابیں", ar: "جميع الكتب", en: "All Books" },
+  dailyHadithTag: { ur: "آج کی حدیث", ar: "حديث اليوم", en: "Hadith of the Day" },
+  dailyQuoteTag: { ur: "آج کا قول", ar: "حكمة اليوم", en: "Quote of the Day" },
   racksCard: { ur: "الماریاں", ar: "الرفوف", en: "Racks" },
   authorsCard: { ur: "مصنفین", ar: "المؤلفون", en: "Authors" },
   racksCoverageLabel: { ur: "درج کتابیں", ar: "كتب مفهرسة", en: "shelved" },

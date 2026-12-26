@@ -11,19 +11,17 @@ import {
   setMemoryCatalogBooks,
   type MemoryBook,
 } from "@/lib/catalog-memory";
-
-type StatEntry = {
-  name: string;
-  count: number;
-};
+import {
+  BUNDLED_HADITHS,
+  pickTodaysHadithEntry,
+  readCachedHadithWindow,
+  syncApprovedHadithWindow,
+  type DailyWisdomItem,
+} from "@/lib/daily-wisdom";
 
 type Stats = {
   titles: number;
   volumeCount: number;
-  rackCount: number;
-  authorCount: number;
-  racks: StatEntry[];
-  authors: StatEntry[];
   subjects: Record<string, number>;
   languages: string[];
 };
@@ -55,15 +53,15 @@ function toSafeCount(val: unknown): number {
   return Number.isFinite(num) && num >= 0 ? num : 0;
 }
 
-function computeStatsFromBooks(list: MemoryBook[], locale: string): Stats {
+function computeStatsFromBooks(list: MemoryBook[]): Stats {
   let volumeCount = 0;
   const subjects: Record<string, number> = {};
   const languageSet = new Set<string>();
-  const rackMap = new Map<string, number>();
-  const authorMap = new Map<string, number>();
 
   for (const row of list) {
-    volumeCount += Math.max(1, Math.trunc(toSafeCount(row.volumes)));
+    const volWeight = Math.max(1, Math.trunc(toSafeCount(row.volumes)));
+    const copyWeight = Math.max(1, Math.trunc(toSafeCount(row.copies_total)));
+    volumeCount += volWeight * copyWeight;
 
     const subj = normalizeMetaLabel(row.subject);
     if (subj) {
@@ -74,33 +72,11 @@ function computeStatsFromBooks(list: MemoryBook[], locale: string): Stats {
     if (langVal) {
       languageSet.add(langVal);
     }
-
-    const shelfVal = normalizeMetaLabel(row.shelf);
-    if (shelfVal) {
-      rackMap.set(shelfVal, (rackMap.get(shelfVal) ?? 0) + 1);
-    }
-
-    const authorVal = normalizeMetaLabel(row.author);
-    if (authorVal) {
-      authorMap.set(authorVal, (authorMap.get(authorVal) ?? 0) + 1);
-    }
   }
-
-  const racks = Array.from(rackMap.entries())
-    .map(([name, count]) => ({ name, count }))
-    .sort((a, b) => a.name.localeCompare(b.name, locale, { numeric: true }));
-
-  const authors = Array.from(authorMap.entries())
-    .map(([name, count]) => ({ name, count }))
-    .sort((a, b) => (b.count !== a.count ? b.count - a.count : a.name.localeCompare(b.name, locale)));
 
   return {
     titles: list.length,
     volumeCount,
-    rackCount: racks.length,
-    authorCount: authors.length,
-    racks,
-    authors,
     subjects,
     languages: [...languageSet],
   };
@@ -112,10 +88,6 @@ export default function Catalogue() {
   const [subject, setSubject] = useState<string | null>(null);
   const [language, setLanguage] = useState<string | null>(null);
   const [onlyAvail, setOnlyAvail] = useState(false);
-  const [selectedShelf, setSelectedShelf] = useState<string | null>(null);
-  const [selectedAuthor, setSelectedAuthor] = useState<string | null>(null);
-  const [browsePanel, setBrowsePanel] = useState<"racks" | "authors" | null>(null);
-  const [panelFilter, setPanelFilter] = useState("");
   const [sort, setSort] = useState<"title" | "new">("title");
   const [visibleCount, setVisibleCount] = useState(PAGE);
 
@@ -129,10 +101,28 @@ export default function Catalogue() {
   const lastTrackedSearchRef = useRef<string>("");
   const searchTrackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const [dailyWisdom, setDailyWisdom] = useState<DailyWisdomItem>(() => BUNDLED_HADITHS[0]);
+
+  // Instant first-paint from haqqania_hadith_window_v1 / BUNDLED_HADITHS; refresh when online & missing/stale/out-of-range
+  useEffect(() => {
+    let active = true;
+    const cached = readCachedHadithWindow();
+    setDailyWisdom(pickTodaysHadithEntry(cached));
+
+    void syncApprovedHadithWindow(cached).then((freshCache) => {
+      if (!active || !freshCache || freshCache.items.length === 0) return;
+      setDailyWisdom(pickTodaysHadithEntry(freshCache));
+    });
+
+    return () => {
+      active = false;
+    };
+  }, []);
+
   // Reset pagination window whenever search or filters change
   useEffect(() => {
     setVisibleCount(PAGE);
-  }, [q, subject, language, onlyAvail, selectedShelf, selectedAuthor, sort]);
+  }, [q, subject, language, onlyAvail, sort]);
 
   // Fetch live books directly from Supabase public.books on mount and when back online
   useEffect(() => {
@@ -195,8 +185,8 @@ export default function Catalogue() {
     };
   }, []);
 
-  // Derive dashboard counters, subject counts, racks, authors, and available languages strictly from live Supabase results
-  const stats = useMemo<Stats>(() => computeStatsFromBooks(catalogBooks, lang), [catalogBooks, lang]);
+  // Derive volume-weighted total, subject counts, and available languages strictly from live Supabase results
+  const stats = useMemo<Stats>(() => computeStatsFromBooks(catalogBooks), [catalogBooks]);
 
   // Sync search_books RPC when online and search/filter criteria are active
   useEffect(() => {
@@ -239,7 +229,7 @@ export default function Catalogue() {
     return () => clearTimeout(timer);
   }, [q, subject, language, onlyAvail]);
 
-  // Instant in-memory search, subject/language/rack/author filter, availability filter, and sorting
+  // Instant in-memory search, subject/language filter, availability filter, and sorting
   const filteredBooks = useMemo(() => {
     const trimmed = q.trim();
     const currentSig = `${trimmed}::${subject ?? ""}::${language ?? ""}::${onlyAvail}`;
@@ -252,8 +242,6 @@ export default function Catalogue() {
       if (subject && normalizeMetaLabel(b.subject) !== subject) return false;
       if (language && normalizeMetaLabel(b.language) !== language) return false;
       if (onlyAvail && (b.copies_available ?? 0) <= 0) return false;
-      if (selectedShelf && normalizeMetaLabel(b.shelf) !== selectedShelf) return false;
-      if (selectedAuthor && normalizeMetaLabel(b.author) !== selectedAuthor) return false;
 
       if (rpcIds && rpcIds.has(String(b.id))) return true;
 
@@ -291,7 +279,7 @@ export default function Catalogue() {
       sorted.sort((a, b) => a.title.localeCompare(b.title, lang));
     }
     return sorted;
-  }, [catalogBooks, q, subject, language, onlyAvail, selectedShelf, selectedAuthor, sort, lang, rpcMatchedIds]);
+  }, [catalogBooks, q, subject, language, onlyAvail, sort, lang, rpcMatchedIds]);
 
   // Debounced analytics search event
   useEffect(() => {
@@ -332,7 +320,7 @@ export default function Catalogue() {
   // Instant in-memory subject facet counts when non-subject filters are active
   const filteredSubjects = useMemo<Record<string, number> | null>(() => {
     const normQuery = normalizeSearchText(q);
-    const hasNonSubjectFilter = Boolean(normQuery || language || onlyAvail || selectedShelf || selectedAuthor);
+    const hasNonSubjectFilter = Boolean(normQuery || language || onlyAvail);
     if (!hasNonSubjectFilter) return null;
 
     const terms = normQuery ? normQuery.split(/\s+/).filter(Boolean) : [];
@@ -341,8 +329,6 @@ export default function Catalogue() {
     for (const b of catalogBooks) {
       if (language && normalizeMetaLabel(b.language) !== language) continue;
       if (onlyAvail && (b.copies_available ?? 0) <= 0) continue;
-      if (selectedShelf && normalizeMetaLabel(b.shelf) !== selectedShelf) continue;
-      if (selectedAuthor && normalizeMetaLabel(b.author) !== selectedAuthor) continue;
       if (terms.length > 0) {
         const haystack = normalizeSearchText(
           [
@@ -366,7 +352,7 @@ export default function Catalogue() {
       }
     }
     return counts;
-  }, [catalogBooks, q, language, onlyAvail, selectedShelf, selectedAuthor]);
+  }, [catalogBooks, q, language, onlyAvail]);
 
   const total = filteredBooks.length;
   const books = useMemo(() => filteredBooks.slice(0, visibleCount), [filteredBooks, visibleCount]);
@@ -411,15 +397,12 @@ export default function Catalogue() {
     return [...standard, ...custom];
   }, [baseSubjectCounts, subjectCounts, subject, catalogBooks, lang]);
   const showSubjectCount = filteredSubjects !== null || baseSubjectCounts.size > 0;
-  const hasFilters = Boolean(q.trim() || subject || language || onlyAvail || selectedShelf || selectedAuthor);
+  const hasFilters = Boolean(q.trim() || subject || language || onlyAvail);
   const clearFilters = () => {
     setQ("");
     setSubject(null);
     setLanguage(null);
     setOnlyAvail(false);
-    setSelectedShelf(null);
-    setSelectedAuthor(null);
-    setPanelFilter("");
   };
   const statsLanguages = (stats.languages ?? []).filter(Boolean);
   const languages = LANGUAGES.filter((l) => statsLanguages.includes(l)).concat(
@@ -458,24 +441,7 @@ export default function Catalogue() {
     return orderedAll.slice(0, visibleCount);
   }, [books, filteredBooks, visibleCount, hasFilters]);
 
-  const panelEntries = useMemo(() => {
-    if (!browsePanel) return [];
-    const list = browsePanel === "racks" ? stats.racks : stats.authors;
-    const normFilter = normalizeSearchText(panelFilter);
-    if (!normFilter) return list;
-    return list.filter((item) => normalizeSearchText(item.name).includes(normFilter));
-  }, [browsePanel, stats.racks, stats.authors, panelFilter]);
-
-  const isAllActive = !hasFilters && browsePanel === null;
-  const isRacksActive = browsePanel === "racks" || Boolean(selectedShelf);
-  const isAuthorsActive = browsePanel === "authors" || Boolean(selectedAuthor);
-
-  const statCardClass = (active: boolean) =>
-    `group flex flex-col items-center justify-center gap-1 rounded-xl px-3 py-3 text-center transition focus:outline-none focus:ring-2 focus:ring-gold-soft sm:py-3.5 ${
-      active
-        ? "bg-white/16 ring-1.5 ring-gold shadow-sm"
-        : "bg-white/8 ring-1 ring-white/12 hover:bg-white/14 hover:ring-gold/50"
-    }`;
+  const isAllActive = !hasFilters;
 
   const chip = (active: boolean) =>
     `shrink-0 rounded-full border px-3.5 py-1.5 text-sm transition ${active ? "border-green-800 bg-green-800 text-white" : "border-line bg-card text-ink hover:border-green-700"}`;
@@ -500,15 +466,16 @@ export default function Catalogue() {
           </div>
           <PublicCoverRackScanner books={catalogBooks} onSearchManually={(queryText) => setQ(queryText)} />
         </div>
-        <div className="mx-auto mt-5 grid max-w-2xl grid-cols-3 gap-2">
+        <div className="mx-auto mt-5 grid max-w-2xl grid-cols-1 gap-3 md:grid-cols-12">
           <button
             type="button"
-            onClick={() => {
-              clearFilters();
-              setBrowsePanel(null);
-            }}
+            onClick={clearFilters}
             aria-pressed={isAllActive}
-            className={statCardClass(isAllActive)}
+            className={`group flex flex-col items-center justify-center gap-1 rounded-xl border px-4 py-3 text-center backdrop-blur-xs transition focus:outline-none focus:ring-2 focus:ring-gold-soft md:col-span-3 ${
+              isAllActive
+                ? "border-[#d4a853]/70 bg-black/25 shadow-sm"
+                : "border-[#d4a853]/30 bg-black/15 hover:border-[#d4a853]/60 hover:bg-black/25"
+            }`}
           >
             {loading ? (
               <>
@@ -525,131 +492,26 @@ export default function Catalogue() {
             )}
           </button>
 
-          <button
-            type="button"
-            onClick={() => {
-              setPanelFilter("");
-              setBrowsePanel((prev) => (prev === "racks" ? null : "racks"));
-            }}
-            aria-pressed={isRacksActive}
-            className={statCardClass(isRacksActive)}
-          >
-            {loading ? (
-              <>
-                <span className="h-7 w-12 animate-pulse rounded bg-white/20 sm:h-8" aria-hidden="true" />
-                <span className="text-[11px] font-semibold text-white/90 sm:text-xs">{t("racksCard")}</span>
-              </>
-            ) : (
-              <>
-                <span className="latin text-xl font-bold leading-7 text-gold tabular-nums sm:text-2xl sm:leading-8">
-                  {n(stats.rackCount)}
-                </span>
-                <span className="text-[11px] font-semibold text-white/90 sm:text-xs">{t("racksCard")}</span>
-              </>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              setPanelFilter("");
-              setBrowsePanel((prev) => (prev === "authors" ? null : "authors"));
-            }}
-            aria-pressed={isAuthorsActive}
-            className={statCardClass(isAuthorsActive)}
-          >
-            {loading ? (
-              <>
-                <span className="h-7 w-12 animate-pulse rounded bg-white/20 sm:h-8" aria-hidden="true" />
-                <span className="text-[11px] font-semibold text-white/90 sm:text-xs">{t("authorsCard")}</span>
-              </>
-            ) : (
-              <>
-                <span className="latin text-xl font-bold leading-7 text-gold tabular-nums sm:text-2xl sm:leading-8">
-                  {n(stats.authorCount)}
-                </span>
-                <span className="text-[11px] font-semibold text-white/90 sm:text-xs">{t("authorsCard")}</span>
-              </>
-            )}
-          </button>
+          <div className="flex flex-col justify-center rounded-xl border border-[#d4a853]/30 bg-black/15 px-4 py-3 text-start backdrop-blur-xs rtl:border-r-4 rtl:border-r-[#d4a853] ltr:border-l-4 ltr:border-l-[#d4a853] md:col-span-9">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="rounded bg-[#d4a853]/15 px-2 py-0.5 text-[11px] font-semibold text-gold-soft">
+                {lang === "ur" && dailyWisdom.tag
+                  ? dailyWisdom.tag
+                  : dailyWisdom.kind === "hadith"
+                    ? t("dailyHadithTag")
+                    : t("dailyQuoteTag")}
+              </span>
+              <span className="text-[11px] text-white/70" dir="auto">
+                {dailyWisdom.source[lang]}
+                {dailyWisdom.grade ? ` · ${dailyWisdom.grade}` : ""}
+              </span>
+            </div>
+            <p className="mt-1.5 line-clamp-2 text-xs leading-6 text-white/95 sm:text-sm" dir="auto">
+              {dailyWisdom.text[lang]}
+            </p>
+          </div>
         </div>
       </section>
-
-      {browsePanel && (
-        <section
-          aria-label={browsePanel === "racks" ? t("racksCard") : t("authorsCard")}
-          className="mb-4 rounded-xl border border-gold/50 bg-card p-3.5 shadow-xs sm:p-4"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="nastaliq text-base font-bold text-green-900">
-              {browsePanel === "racks" ? t("racksCard") : t("authorsCard")}{" "}
-              <span className="latin text-xs font-semibold text-muted tabular-nums">
-                ({n(browsePanel === "racks" ? stats.rackCount : stats.authorCount)})
-              </span>
-            </h2>
-            <div className="flex items-center gap-2">
-              {(browsePanel === "racks" ? stats.racks.length : stats.authors.length) > 8 && (
-                <input
-                  id="catalog-panel-filter"
-                  name="catalogPanelFilter"
-                  type="search"
-                  value={panelFilter}
-                  onChange={(e) => setPanelFilter(e.target.value)}
-                  placeholder={t("filterPanelSearchPh")}
-                  aria-label={t("filterPanelSearchPh")}
-                  className="w-40 rounded-lg border border-line bg-paper/60 px-2.5 py-1.5 text-xs text-ink placeholder:text-muted/75 sm:w-52"
-                />
-              )}
-              <button
-                type="button"
-                onClick={() => setBrowsePanel(null)}
-                aria-label={t("close")}
-                className="rounded-lg border border-line px-2.5 py-1 text-xs text-muted transition hover:bg-paper hover:text-green-900"
-              >
-                {t("close")}
-              </button>
-            </div>
-          </div>
-
-          {panelEntries.length === 0 ? (
-            <p className="mt-3 text-xs text-muted">
-              {browsePanel === "racks" ? t("noRacksFound") : t("noAuthorsFound")}
-            </p>
-          ) : (
-            <div className="mt-3 flex max-h-48 flex-wrap gap-1.5 overflow-y-auto">
-              {panelEntries.map((item) => {
-                const isSelected =
-                  browsePanel === "racks"
-                    ? selectedShelf === item.name
-                    : selectedAuthor === item.name;
-                return (
-                  <button
-                    key={item.name}
-                    type="button"
-                    onClick={() => {
-                      if (browsePanel === "racks") {
-                        setSelectedShelf((prev) => (prev === item.name ? null : item.name));
-                      } else {
-                        setSelectedAuthor((prev) => (prev === item.name ? null : item.name));
-                      }
-                    }}
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition ${
-                      isSelected
-                        ? "border-green-800 bg-green-800 text-white"
-                        : "border-line bg-paper/55 text-ink hover:border-green-700 hover:bg-gold-soft/45"
-                    }`}
-                  >
-                    <span dir="auto">{item.name}</span>
-                    <span className={`latin text-[11px] tabular-nums ${isSelected ? "text-gold-soft" : "text-muted"}`}>
-                      {n(item.count)}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      )}
 
       <div className="chips -mx-4 flex gap-2 overflow-x-auto px-4 pb-2">
         <button className={chip(subject === null)} onClick={() => setSubject(null)}>{t("allSubjects")}</button>

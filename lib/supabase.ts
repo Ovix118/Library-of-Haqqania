@@ -37,7 +37,7 @@ export type Book = {
   copies_total: number | null;
   copies_available: number | null;
   shelf: string | null;
-  cover_url: string | null;
+  cover_url?: string | null;
   pdf_url: string | null;
   notes: string | null;
   created_at: string;
@@ -66,7 +66,7 @@ export const LANGUAGE_EN: Record<string, string> = {
 };
 
 export const BOOK_COLUMNS =
-  "id,title,title_roman,author,author_roman,publisher,subject,language,edition,year,volumes,copies_total,copies_available,shelf,cover_url,pdf_url,notes,created_at,serial_no,series_no,subject_no,print_type,acquisition,date_added";
+  "id,title,title_roman,author,author_roman,publisher,subject,language,edition,year,volumes,copies_total,copies_available,shelf,pdf_url,notes,created_at,serial_no,series_no,subject_no,print_type,acquisition,date_added";
 
 export const PRINT_TYPES = ["مطبوعہ", "قلمی"];
 export const ACQUISITIONS = ["قیمتاً", "وقفاً"];
