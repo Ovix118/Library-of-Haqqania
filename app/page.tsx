@@ -1,28 +1,16 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { supabase, Book, BOOK_COLUMNS, SUBJECTS, LANGUAGES, isSupabaseConfigured } from "@/lib/supabase";
+import { supabase, BOOK_COLUMNS, SUBJECTS, LANGUAGES, isSupabaseConfigured } from "@/lib/supabase";
 import { useI18n } from "@/lib/i18n";
 import { trackEvent } from "@/lib/analytics";
 import BookCard from "@/components/BookCard";
 import PublicCoverRackScanner from "@/components/PublicCoverRackScanner";
-import initialBooks from "@/data/catalog-seed.json";
-
-type SeedBook = {
-  id: string;
-  title: string;
-  author: string | null;
-  publisher: string | null;
-  subject: string | null;
-  language: string | null;
-  rack_number: string | null;
-  copies_total: number | null;
-  copies_available: number | null;
-  updated_at: string | null;
-};
-
-type MemoryBook = Book & {
-  updated_at?: string | null;
-};
+import {
+  getMemoryCatalogBooks,
+  mergeMemoryBooks,
+  setMemoryCatalogBooks,
+  type MemoryBook,
+} from "@/lib/catalog-memory";
 
 type Stats = {
   titles: number;
@@ -33,37 +21,6 @@ type Stats = {
 };
 
 const PAGE = 40;
-
-function seedToMemoryBook(item: SeedBook): MemoryBook {
-  const ts = item.updated_at ?? "";
-  return {
-    id: item.id,
-    title: item.title,
-    title_roman: null,
-    author: item.author ?? null,
-    author_roman: null,
-    publisher: item.publisher ?? null,
-    subject: item.subject ?? null,
-    language: item.language ?? null,
-    edition: null,
-    year: null,
-    volumes: null,
-    copies_total: item.copies_total ?? null,
-    copies_available: item.copies_available ?? null,
-    shelf: item.rack_number ?? null,
-    cover_url: null,
-    pdf_url: null,
-    notes: null,
-    created_at: ts,
-    updated_at: item.updated_at ?? null,
-    serial_no: null,
-    series_no: null,
-    subject_no: null,
-    print_type: null,
-    acquisition: null,
-    date_added: null,
-  };
-}
 
 function normalizeSearchText(text: string | null | undefined): string {
   if (!text) return "";
@@ -113,23 +70,6 @@ function computeStatsFromBooks(list: MemoryBook[]): Stats {
   };
 }
 
-function mergeMemoryBooks(existing: MemoryBook[], incoming: MemoryBook[]): MemoryBook[] {
-  if (incoming.length === 0) return existing;
-  const map = new Map<string, MemoryBook>();
-  for (const b of existing) {
-    map.set(b.id, b);
-  }
-  for (const b of incoming) {
-    const prev = map.get(b.id);
-    map.set(b.id, {
-      ...prev,
-      ...b,
-      updated_at: b.updated_at ?? b.created_at ?? prev?.updated_at ?? null,
-    });
-  }
-  return Array.from(map.values());
-}
-
 function getLatestMemoryTimestamp(list: MemoryBook[]): string | null {
   let latestMs = 0;
   let latestIso: string | null = null;
@@ -155,9 +95,7 @@ export default function Catalogue() {
   const [visibleCount, setVisibleCount] = useState(PAGE);
 
   // Strictly in-memory (RAM) catalog state initialized directly from bundled static JSON
-  const [catalogBooks, setCatalogBooks] = useState<MemoryBook[]>(() =>
-    (initialBooks as SeedBook[]).map(seedToMemoryBook)
-  );
+  const [catalogBooks, setCatalogBooks] = useState<MemoryBook[]>(() => getMemoryCatalogBooks());
   const [remoteStats, setRemoteStats] = useState<Stats | null>(null);
 
   const catalogRef = useRef<MemoryBook[]>(catalogBooks);
@@ -230,7 +168,11 @@ export default function Catalogue() {
         }
 
         if (active && syncedRows.length > 0) {
-          setCatalogBooks((prev) => mergeMemoryBooks(prev, syncedRows));
+          setCatalogBooks((prev) => {
+            const merged = mergeMemoryBooks(prev, syncedRows);
+            setMemoryCatalogBooks(merged);
+            return merged;
+          });
         }
       } catch {
         // Offline or network error: keep existing in-memory catalog untouched

@@ -2,7 +2,8 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { supabase, Book, BOOK_COLUMNS } from "@/lib/supabase";
+import { supabase, Book, isSupabaseConfigured } from "@/lib/supabase";
+import { findMemoryCatalogBook, upsertMemoryBook, type MemoryBook } from "@/lib/catalog-memory";
 import { useI18n, Key } from "@/lib/i18n";
 import { trackEvent } from "@/lib/analytics";
 import Cover from "@/components/Cover";
@@ -61,23 +62,56 @@ export default function BookDetailView({ id }: { id: string | null }) {
 
   useEffect(() => {
     let active = true;
-    if (!id) {
+    const param = id ? String(id).trim() : "";
+    if (!param) {
       setBook(null);
       return;
     }
-    setBook(undefined);
+
+    // 1. Check strictly in-memory catalog state (including bundled catalog-seed.json) first
+    const memoryHit = findMemoryCatalogBook(param);
+    if (memoryHit) {
+      setBook(memoryHit);
+    } else {
+      setBook(undefined);
+    }
+
+    // 2. Fall back to direct Supabase lookup (or silently enrich memory hit when online)
+    if (!isSupabaseConfigured || (typeof navigator !== "undefined" && navigator.onLine === false)) {
+      if (!memoryHit && active) {
+        setBook(null);
+      }
+      return;
+    }
+
     (async () => {
       try {
-        const { data } = await supabase
+        const { data, error } = await supabase
           .from("books")
-          .select(BOOK_COLUMNS)
-          .eq("id", id)
+          .select("*")
+          .eq("id", param)
           .maybeSingle();
-        if (active) setBook((data as Book) ?? null);
+
+        if (!active) return;
+
+        if (!error && data) {
+          const remoteBook = data as MemoryBook;
+          upsertMemoryBook(remoteBook);
+          setBook(remoteBook);
+          return;
+        }
+
+        // Only show "noResults" if BOTH in-memory lookup and Supabase fallback return nothing
+        if (!memoryHit) {
+          setBook(null);
+        }
       } catch {
-        if (active) setBook(null);
+        if (active && !memoryHit) {
+          setBook(null);
+        }
       }
     })();
+
     return () => {
       active = false;
     };
