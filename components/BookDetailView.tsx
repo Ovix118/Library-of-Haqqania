@@ -68,7 +68,7 @@ export default function BookDetailView({ id }: { id: string | null }) {
       return;
     }
 
-    // 1. Check strictly in-memory catalog state (including bundled catalog-seed.json) first
+    // 1. Check live in-memory session state first
     const memoryHit = findMemoryCatalogBook(param);
     if (memoryHit) {
       setBook(memoryHit);
@@ -76,8 +76,16 @@ export default function BookDetailView({ id }: { id: string | null }) {
       setBook(undefined);
     }
 
+    const isValidLookupId =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(param) ||
+      /^\d+$/.test(param);
+
     // 2. Fall back to direct Supabase lookup (or silently enrich memory hit when online)
-    if (!isSupabaseConfigured || (typeof navigator !== "undefined" && navigator.onLine === false)) {
+    if (
+      !isValidLookupId ||
+      !isSupabaseConfigured ||
+      (typeof navigator !== "undefined" && navigator.onLine === false)
+    ) {
       if (!memoryHit && active) {
         setBook(null);
       }

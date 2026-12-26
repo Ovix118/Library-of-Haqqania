@@ -60,13 +60,25 @@ function Manage() {
 
     // Fallback to search_books RPC (e.g. for normalized Arabic/Urdu search or if direct query failed)
     const rpc = await supabase.rpc("search_books", {
-      q: trimmed,
-      sort: "new",
-      p_limit: PAGE,
-      p_offset: offset,
+      search_query: trimmed,
+      subject_filter: null,
+      language_filter: null,
+      only_available: false,
     });
     if (!rpc.error && rpc.data) {
-      return { page: rpc.data as Page, error: null };
+      const allRows = Array.isArray(rpc.data)
+        ? (rpc.data as Book[])
+        : ((rpc.data as { rows?: Book[] } | null)?.rows ?? []);
+      const totalCount = Array.isArray(rpc.data)
+        ? allRows.length
+        : ((rpc.data as { total?: number } | null)?.total ?? allRows.length);
+      return {
+        page: {
+          total: totalCount,
+          rows: Array.isArray(rpc.data) ? allRows.slice(offset, offset + PAGE) : allRows,
+        },
+        error: null,
+      };
     }
 
     const errMsg = direct.error?.message || rpc.error?.message || null;

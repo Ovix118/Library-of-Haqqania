@@ -325,15 +325,14 @@ async function searchBooksForCover(extracted: ExtractedCoverData, signal?: Abort
         try {
           if (signal?.aborted) return;
           const { data } = await supabase.rpc("search_books", {
-            q: primaryTitle,
-            f_subject: null,
-            f_language: null,
+            search_query: primaryTitle,
+            subject_filter: null,
+            language_filter: null,
             only_available: false,
-            sort: "title",
-            p_limit: 12,
-            p_offset: 0,
           });
-          const rows = (data as { rows?: Book[] } | null)?.rows;
+          const rows = Array.isArray(data)
+            ? (data as Book[])
+            : ((data as { rows?: Book[] } | null)?.rows ?? []);
           addRows(rows);
         } catch {}
       })()

@@ -42,7 +42,7 @@ function parseExtractedVolumes(raw: string | null): number | null {
 type Form = Omit<Book, "id" | "created_at">;
 const createEmptyForm = (): Form => ({
   title: "", title_roman: "", author: "", author_roman: "", publisher: "", subject: null, language: null,
-  edition: "", year: null, volumes: null, copies_total: 1, copies_available: 1, shelf: "", cover_url: null, pdf_url: "", notes: "",
+  edition: "", year: null, volumes: 1, copies_total: 1, copies_available: 1, shelf: "", cover_url: null, pdf_url: "", notes: "",
   serial_no: "", series_no: "", subject_no: "", print_type: "", acquisition: null,
   date_added: null,
 });
@@ -104,8 +104,10 @@ function Editor() {
           language: prev.language ?? draft.language ?? null,
           shelf: "",
           subject: null,
-          copies_total: null,
-          copies_available: null,
+          volumes: prev.volumes ?? 1,
+          copies_total: prev.copies_total ?? 1,
+          copies_available: prev.copies_available ?? 1,
+          year: null,
           notes: "",
           date_added: prev.date_added || today,
         }));
@@ -177,7 +179,7 @@ function Editor() {
       publisher: extracted.publisher?.trim() || prev.publisher,
       language: detectedLanguage ?? prev.language,
       subject: extracted.subject ?? prev.subject,
-      volumes: parsedVol ?? prev.volumes,
+      volumes: parsedVol ?? prev.volumes ?? 1,
       print_type: extracted.print_type ?? prev.print_type,
       copies_total: prev.copies_total ?? 1,
       copies_available: prev.copies_available ?? 1,
@@ -192,13 +194,13 @@ function Editor() {
 
     const total = f.copies_total;
     const avail = f.copies_available;
-    if (total == null || !Number.isInteger(total) || total < 1) {
+    if (total != null && (!Number.isInteger(total) || total < 1)) {
       return setErr(t("copiesTotalMinErr"));
     }
-    if (avail == null || !Number.isInteger(avail) || avail < 0) {
+    if (avail != null && (!Number.isInteger(avail) || avail < 0)) {
       return setErr(t("copiesAvailMinErr"));
     }
-    if (avail > total) {
+    if (total != null && avail != null && avail > total) {
       return setErr(t("copiesErr"));
     }
     if (f.volumes != null && (!Number.isInteger(f.volumes) || f.volumes < 1)) {
@@ -208,8 +210,13 @@ function Editor() {
       return setErr(t("badLink"));
     }
 
-    const safeTotal = Math.max(1, Math.trunc(total));
-    const safeAvail = Math.min(safeTotal, Math.max(0, Math.trunc(avail)));
+    const safeTotal = total != null ? Math.max(1, Math.trunc(total)) : null;
+    const safeAvail =
+      avail != null
+        ? safeTotal != null
+          ? Math.min(safeTotal, Math.max(0, Math.trunc(avail)))
+          : Math.max(0, Math.trunc(avail))
+        : null;
 
     setBusy(true);
     try {
@@ -218,6 +225,8 @@ function Editor() {
       ) as Form;
       clean.copies_total = safeTotal;
       clean.copies_available = safeAvail;
+      clean.volumes = f.volumes != null ? Math.max(1, Math.trunc(f.volumes)) : null;
+      clean.year = f.year != null && Number.isFinite(f.year) ? Math.trunc(f.year) : null;
 
       // Upload scanned OCR cover preview if present and user did not upload/remove cover
       if (!clean.cover_url && ocrCoverPreviewUrl) {
@@ -441,8 +450,8 @@ function Editor() {
               {LANGUAGES.map((l) => <option key={l} value={l}>{lng(l)}</option>)}
             </select>
           </label>
-          {num("copies_total", "copiesTotal", { min: 1, required: true })}
-          {num("copies_available", "copiesAvail", { min: 0, max: f.copies_total ?? undefined, required: true })}
+          {num("copies_total", "copiesTotal", { min: 1 })}
+          {num("copies_available", "copiesAvail", { min: 0, max: f.copies_total ?? undefined })}
           {num("volumes", "volumes", { min: 1 })}
           {text("shelf", "shelf")}
           {num("year", "year", { min: 1, max: 2500 })}
