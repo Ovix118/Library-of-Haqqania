@@ -5,14 +5,22 @@ create table if not exists public.daily_hadiths (
   id uuid primary key default gen_random_uuid(),
   day_slot integer not null unique,
   tag text not null default 'آج کی حدیث',
+  arabic_text text not null default '',
   text text not null,
   source text not null,
   grade text not null default '',
+  arabic_audio_url text not null default '',
+  urdu_audio_url text not null default '',
   is_active boolean not null default true,
   is_approved boolean not null default false,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.daily_hadiths
+  add column if not exists arabic_text text not null default '',
+  add column if not exists arabic_audio_url text not null default '',
+  add column if not exists urdu_audio_url text not null default '';
 
 create index if not exists idx_daily_hadiths_day_slot
   on public.daily_hadiths (day_slot asc);
@@ -60,3 +68,15 @@ create policy "Admins can delete daily hadiths"
   for delete
   to authenticated
   using (public.is_admin());
+
+-- Public storage bucket for server-cached Daily Hadith TTS audio (.wav)
+insert into storage.buckets (id, name, public)
+values ('hadith-audio', 'hadith-audio', true)
+on conflict (id) do update set public = true;
+
+drop policy if exists "Public can read hadith audio" on storage.objects;
+create policy "Public can read hadith audio"
+  on storage.objects
+  for select
+  to public
+  using (bucket_id = 'hadith-audio');

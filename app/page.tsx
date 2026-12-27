@@ -5,6 +5,7 @@ import { useI18n } from "@/lib/i18n";
 import { trackEvent } from "@/lib/analytics";
 import BookCard from "@/components/BookCard";
 import PublicCoverRackScanner from "@/components/PublicCoverRackScanner";
+import DailyHadithAudioButton from "@/components/DailyHadithAudioButton";
 import {
   getMemoryCatalogBooks,
   mergeMemoryBooks,
@@ -448,11 +449,22 @@ export default function Catalogue() {
 
   return (
     <>
-      <section className="-mx-4 mb-6 border-b border-line bg-gradient-to-b from-green-900 to-green-800 px-4 pb-8 pt-6 text-white sm:rounded-b-2xl">
-        <p className="nastaliq mx-auto max-w-2xl text-center text-sm text-gold-soft sm:text-base">{t("tagline")}</p>
-        <div className="mx-auto mt-4 flex max-w-2xl items-stretch gap-2">
+      <section className="-mx-4 mb-6 border-b border-line bg-gradient-to-b from-green-900 to-green-800 px-4 pb-6 pt-5 text-white sm:rounded-b-2xl sm:px-6">
+        <p className="nastaliq mx-auto max-w-2xl text-center text-xs leading-relaxed text-gold-soft/95 sm:text-sm sm:leading-normal">
+          {t("tagline")}
+        </p>
+        <div className="mx-auto mt-3.5 flex max-w-2xl items-stretch gap-2.5">
           <div className="relative min-w-0 flex-1">
-            <svg className="pointer-events-none absolute top-1/2 h-5 w-5 -translate-y-1/2 text-muted ltr:left-4 rtl:right-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+            <svg
+              className="pointer-events-none absolute top-1/2 h-5 w-5 -translate-y-1/2 text-muted ltr:left-4 rtl:right-4"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2"
+            >
+              <circle cx="11" cy="11" r="7" />
+              <path d="m20 20-3.5-3.5" />
+            </svg>
             <input
               id="catalog-search-input"
               name="catalogSearch"
@@ -460,56 +472,86 @@ export default function Catalogue() {
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder={t("searchPh")}
-              className="w-full rounded-xl border-0 bg-card py-3.5 text-base text-ink shadow-lg placeholder:text-muted/70 ltr:pl-12 ltr:pr-4 rtl:pr-12 rtl:pl-4"
+              className="h-[52px] w-full rounded-xl border-0 bg-card text-base text-ink shadow-lg placeholder:text-muted/70 ltr:pl-12 ltr:pr-4 rtl:pr-12 rtl:pl-4"
               aria-label="Search books by title, author, or publisher"
             />
           </div>
           <PublicCoverRackScanner books={catalogBooks} onSearchManually={(queryText) => setQ(queryText)} />
         </div>
-        <div className="mx-auto mt-5 grid max-w-2xl grid-cols-1 gap-3 md:grid-cols-12">
-          <button
-            type="button"
-            onClick={clearFilters}
-            aria-pressed={isAllActive}
-            className={`group flex flex-col items-center justify-center gap-1 rounded-xl border px-4 py-3 text-center backdrop-blur-xs transition focus:outline-none focus:ring-2 focus:ring-gold-soft md:col-span-3 ${
-              isAllActive
-                ? "border-[#d4a853]/70 bg-black/25 shadow-sm"
-                : "border-[#d4a853]/30 bg-black/15 hover:border-[#d4a853]/60 hover:bg-black/25"
-            }`}
-          >
-            {loading ? (
-              <>
-                <span className="h-7 w-14 animate-pulse rounded bg-white/20 sm:h-8" aria-hidden="true" />
-                <span className="text-[11px] font-semibold text-white/90 sm:text-xs">{t("allBooksCard")}</span>
-              </>
-            ) : (
-              <>
-                <span className="latin text-xl font-bold leading-7 text-gold tabular-nums sm:text-2xl sm:leading-8">
-                  {n(stats.volumeCount)}
-                </span>
-                <span className="text-[11px] font-semibold text-white/90 sm:text-xs">{t("allBooksCard")}</span>
-              </>
-            )}
-          </button>
 
-          <div className="flex flex-col justify-center rounded-xl border border-[#d4a853]/30 bg-black/15 px-4 py-3 text-start backdrop-blur-xs rtl:border-r-4 rtl:border-r-[#d4a853] ltr:border-l-4 ltr:border-l-[#d4a853] md:col-span-9">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="rounded bg-[#d4a853]/15 px-2 py-0.5 text-[11px] font-semibold text-gold-soft">
-                {lang === "ur" && dailyWisdom.tag
-                  ? dailyWisdom.tag
-                  : dailyWisdom.kind === "hadith"
-                    ? t("dailyHadithTag")
-                    : t("dailyQuoteTag")}
-              </span>
-              <span className="text-[11px] text-white/70" dir="auto">
+        <div className="mx-auto mt-3.5 grid max-w-2xl grid-cols-1 items-stretch gap-3 md:grid-cols-12">
+          <div className="flex min-h-[84px] flex-col justify-center gap-0.5 overflow-hidden rounded-xl border border-white/10 bg-[#062519]/80 px-4 py-2 text-start md:col-span-9 md:h-[92px]">
+            <div className="flex items-center justify-between gap-2 text-[10px] leading-none">
+              <div className="flex shrink-0 items-center gap-2">
+                <span className="font-medium text-amber-200/80">
+                  {lang === "ur" && dailyWisdom.tag
+                    ? dailyWisdom.tag
+                    : dailyWisdom.kind === "hadith"
+                      ? t("dailyHadithTag")
+                      : t("dailyQuoteTag")}
+                </span>
+                <DailyHadithAudioButton
+                  item={dailyWisdom}
+                  onAudioUrlsResolved={(urls) =>
+                    setDailyWisdom((prev) => ({
+                      ...prev,
+                      ...(urls.arabic_audio_url ? { arabic_audio_url: urls.arabic_audio_url } : {}),
+                      ...(urls.urdu_audio_url ? { urdu_audio_url: urls.urdu_audio_url } : {}),
+                    }))
+                  }
+                />
+              </div>
+              <span className="truncate text-emerald-100/50" dir="auto">
                 {dailyWisdom.source[lang]}
                 {dailyWisdom.grade ? ` · ${dailyWisdom.grade}` : ""}
               </span>
             </div>
-            <p className="mt-1.5 line-clamp-2 text-xs leading-6 text-white/95 sm:text-sm" dir="auto">
-              {dailyWisdom.text[lang]}
-            </p>
+            {dailyWisdom.arabic_text && (
+              <p
+                dir="rtl"
+                title={dailyWisdom.arabic_text}
+                className="arabic truncate text-lg font-medium leading-[1.45] text-[#f8f4e8] md:text-[20px]"
+              >
+                {dailyWisdom.arabic_text}
+              </p>
+            )}
+            {(lang !== "ar" ||
+              !dailyWisdom.arabic_text ||
+              dailyWisdom.text[lang] !== dailyWisdom.arabic_text) && (
+              <p
+                dir={lang === "en" ? "ltr" : "rtl"}
+                title={dailyWisdom.text[lang]}
+                className="truncate text-xs leading-[1.4] text-emerald-50/75"
+              >
+                {dailyWisdom.text[lang]}
+              </p>
+            )}
           </div>
+
+          <button
+            type="button"
+            onClick={clearFilters}
+            aria-pressed={isAllActive}
+            className="flex min-h-[84px] flex-col items-center justify-center rounded-xl border border-white/10 bg-[#062519]/80 px-4 py-2.5 text-center transition hover:bg-[#062519]/95 focus:outline-none focus:ring-2 focus:ring-white/20 md:col-span-3 md:h-[92px]"
+          >
+            {loading ? (
+              <>
+                <span className="h-6 w-16 animate-pulse rounded bg-white/15 md:h-[26px]" aria-hidden="true" />
+                <span className="mt-1 text-[11px] leading-tight text-emerald-100/65">
+                  {t("allBooksCard")}
+                </span>
+              </>
+            ) : (
+              <>
+                <span className="latin text-2xl font-semibold leading-none text-[#e5c158] tabular-nums md:text-[26px]">
+                  {n(stats.volumeCount)}
+                </span>
+                <span className="mt-1 text-[11px] leading-tight text-emerald-100/65">
+                  {t("allBooksCard")}
+                </span>
+              </>
+            )}
+          </button>
         </div>
       </section>
 

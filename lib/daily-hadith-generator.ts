@@ -14,11 +14,13 @@ export type RefillDailyHadithsResult = {
 type ExistingRow = {
   day_slot: number;
   text: string;
+  arabic_text?: string | null;
   source?: string | null;
 };
 
 type GeneratedEntry = {
   tag: string;
+  arabic_text: string;
   text: string;
   source: string;
   grade: string;
@@ -160,9 +162,9 @@ export async function refillDailyHadithsQueue(options?: {
     };
   }
 
-  // 2. Fetch existing text values to avoid generating duplicates
+  // 2. Fetch existing text & arabic_text values to avoid generating duplicates
   const recentRes = await fetch(
-    `${supabaseUrl}/rest/v1/daily_hadiths?select=day_slot,text,source&order=day_slot.desc&limit=150`,
+    `${supabaseUrl}/rest/v1/daily_hadiths?select=day_slot,text,arabic_text,source&order=day_slot.desc&limit=150`,
     {
       method: "GET",
       headers: dbHeaders,
@@ -185,9 +187,12 @@ export async function refillDailyHadithsQueue(options?: {
   const exclusionList: string[] = [];
 
   for (const row of existingRows) {
-    const fp = normalizeFingerprint(row.text);
-    if (fp) seenFingerprints.add(fp.slice(0, 100));
-    const snippet = cleanText(row.text, 100);
+    const fpText = normalizeFingerprint(row.text);
+    const fpArabic = normalizeFingerprint(row.arabic_text);
+    if (fpText) seenFingerprints.add(fpText.slice(0, 100));
+    if (fpArabic) seenFingerprints.add(fpArabic.slice(0, 100));
+
+    const snippet = cleanText(row.text || row.arabic_text, 100);
     const src = cleanText(row.source, 60);
     if (snippet && exclusionList.length < 90) {
       exclusionList.push(`- ${snippet}${src ? ` (${src})` : ""}`);
@@ -214,7 +219,8 @@ export async function refillDailyHadithsQueue(options?: {
     `for Darul Uloom Haqqania Library's daily plaque, centered on seeking sacred knowledge, books, sincerity, good character, and humility.\n\n` +
     `Requirements for each entry:\n` +
     `- tag: "آج کی حدیث" for Prophetic Ahadith or "آج کا قول" for scholarly quotes\n` +
-    `- text: concise Urdu (or Arabic with brief Urdu meaning) text (1-2 sentences suitable for a compact 2-line display)\n` +
+    `- arabic_text: REQUIRED authentic Arabic matn of the Hadith (or classical Arabic quote) with proper harakat/tashkeel where appropriate\n` +
+    `- text: clear, concise Urdu translation of arabic_text (1-2 sentences suitable for a compact 2-line display)\n` +
     `- source: accurate book and hadith number in Urdu (e.g. "صحیح بخاری: 71", "صحیح مسلم: 2699", "سنن ترمذی: 2685") or scholar attribution (e.g. "امام شافعی رحمہ اللہ")\n` +
     `- grade: authenticity grade in Urdu for Ahadith (e.g. "صحیح", "متفق علیہ", "حسن") or "قولِ سلف" for classical scholarly quotes\n` +
     `- Every single one of the ${BATCH_SIZE} entries must be unique.` +
@@ -225,7 +231,7 @@ export async function refillDailyHadithsQueue(options?: {
       model: "gemini-2.5-flash",
       input: prompt,
       system_instruction:
-        "You are a careful Islamic Hadith and classical scholarship specialist for Darul Uloom Haqqania. Return strictly valid JSON matching the schema with authentic, accurately cited Urdu/Arabic entries.",
+        "You are a careful Islamic Hadith and classical scholarship specialist for Darul Uloom Haqqania. Return strictly valid JSON matching the schema with authentic vocalized Arabic matn (arabic_text) and clear Urdu translation (text).",
       response_format: {
         type: "text",
         mime_type: "application/json",
@@ -242,9 +248,14 @@ export async function refillDailyHadithsQueue(options?: {
                     enum: ["آج کی حدیث", "آج کا قول"],
                     description: "Category tag in Urdu: آج کی حدیث or آج کا قول.",
                   },
+                  arabic_text: {
+                    type: "string",
+                    description:
+                      "Authentic original Arabic Hadith text (or classical Arabic quote) with proper harakat/tashkeel.",
+                  },
                   text: {
                     type: "string",
-                    description: "Concise 1-2 sentence Hadith or scholarly quote in Urdu/Arabic.",
+                    description: "Clear 1-2 sentence Urdu translation.",
                   },
                   source: {
                     type: "string",
@@ -255,7 +266,7 @@ export async function refillDailyHadithsQueue(options?: {
                     description: "Authenticity grade (e.g. صحیح, متفق علیہ, حسن) or قولِ سلف.",
                   },
                 },
-                required: ["tag", "text", "source", "grade"],
+                required: ["tag", "arabic_text", "text", "source", "grade"],
               },
             },
           },
@@ -306,20 +317,23 @@ export async function refillDailyHadithsQueue(options?: {
     const rec = raw as Record<string, unknown>;
     const tagRaw = cleanText(rec.tag, 40);
     const tag = tagRaw === "آج کا قول" ? "آج کا قول" : "آج کی حدیث";
+    const arabic_text = cleanText(rec.arabic_text, 480);
     const text = cleanText(rec.text, 480);
     const source = cleanText(rec.source, 160);
     const grade = cleanText(rec.grade, 80);
 
-    if (!text || !source) continue;
+    if (!arabic_text || !text || !source) continue;
 
-    const fp = normalizeFingerprint(text).slice(0, 100);
-    if (fp && seenFingerprints.has(fp)) {
+    const fpText = normalizeFingerprint(text).slice(0, 100);
+    const fpArabic = normalizeFingerprint(arabic_text).slice(0, 100);
+    if ((fpText && seenFingerprints.has(fpText)) || (fpArabic && seenFingerprints.has(fpArabic))) {
       skippedDuplicates += 1;
       continue;
     }
-    if (fp) seenFingerprints.add(fp);
+    if (fpText) seenFingerprints.add(fpText);
+    if (fpArabic) seenFingerprints.add(fpArabic);
 
-    uniqueEntries.push({ tag, text, source, grade });
+    uniqueEntries.push({ tag, arabic_text, text, source, grade });
     if (uniqueEntries.length >= BATCH_SIZE) break;
   }
 
@@ -342,6 +356,7 @@ export async function refillDailyHadithsQueue(options?: {
   const payload = uniqueEntries.map((entry, idx) => ({
     day_slot: startSlot + idx,
     tag: entry.tag,
+    arabic_text: entry.arabic_text,
     text: entry.text,
     source: entry.source,
     grade: entry.grade,
