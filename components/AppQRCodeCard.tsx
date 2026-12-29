@@ -115,7 +115,6 @@ export default function AppQRCodeCard({
   }, [printingPoster]);
 
   const effectiveUrl = customUrl || defaultUrl;
-  const displayUrl = effectiveUrl.replace(/^https?:\/\//i, "").replace(/\/+$/, "");
 
   const handleSaveUrl = (e: React.FormEvent) => {
     e.preventDefault();
@@ -179,9 +178,9 @@ export default function AppQRCodeCard({
         el.src = svgUrl;
       });
 
-      // Crisp 1000 x 1200 px printable poster PNG
+      // Crisp 1000 x 1080 px printable poster PNG
       const width = 1000;
-      const height = 1200;
+      const height = 1080;
       const canvas = document.createElement("canvas");
       canvas.width = width;
       canvas.height = height;
@@ -258,7 +257,7 @@ export default function AppQRCodeCard({
       ctx.drawImage(img, qrX, qrY, qrSize, qrSize);
       URL.revokeObjectURL(svgUrl);
 
-      // Call-to-action text below QR
+      // Call-to-action text centered below QR inside inner gold border
       ctx.direction = isRtl ? "rtl" : "ltr";
       ctx.fillStyle = "#134E3A";
       ctx.font =
@@ -266,37 +265,11 @@ export default function AppQRCodeCard({
           ? "700 34px Inter, system-ui, sans-serif"
           : "700 36px 'Noto Naskh Arabic', 'IBM Plex Sans Arabic', sans-serif";
       const ctaLines = wrapLines(ctx, t("appQrScanCta"), width - 150, 2);
-      let textY = 944;
+      let textY = ctaLines.length > 1 ? 934 : 956;
       for (const line of ctaLines) {
         ctx.fillText(line, width / 2, textY);
         textY += 46;
       }
-
-      // Gold decorative divider above URL
-      ctx.strokeStyle = "#D4AF37";
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.moveTo(width / 2 - 120, 1024);
-      ctx.lineTo(width / 2 + 120, 1024);
-      ctx.stroke();
-
-      // URL pill-free cream-white frame at bottom
-      const urlBoxW = width - 168;
-      const urlBoxH = 66;
-      const urlBoxX = (width - urlBoxW) / 2;
-      const urlBoxY = 1054;
-      ctx.fillStyle = "#FFFDF8";
-      ctx.fillRect(urlBoxX, urlBoxY, urlBoxW, urlBoxH);
-      ctx.strokeStyle = "#D4AF37";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(urlBoxX, urlBoxY, urlBoxW, urlBoxH);
-
-      ctx.direction = "ltr";
-      ctx.fillStyle = "#134E3A";
-      ctx.font = "600 24px Inter, system-ui, sans-serif";
-      const truncatedUrl =
-        effectiveUrl.length > 52 ? `${effectiveUrl.slice(0, 49)}…` : effectiveUrl;
-      ctx.fillText(truncatedUrl, width / 2, urlBoxY + urlBoxH / 2 + 1);
 
       const filename = "darul-uloom-haqqania-library-qr.png";
       await new Promise<void>((resolve) => {
@@ -352,14 +325,6 @@ export default function AppQRCodeCard({
 
           <p className="mt-4 text-base font-bold text-[#134E3A]">
             {t("appQrScanCta")}
-          </p>
-
-          <p
-            dir="ltr"
-            className="latin mt-2 max-w-full truncate rounded-lg border border-[#D4AF37]/60 bg-[#FFFDF8] px-3 py-1.5 text-xs font-semibold text-[#134E3A] select-all"
-            title={effectiveUrl}
-          >
-            {displayUrl}
           </p>
 
           {/* Optional Custom URL Override (Admin only) */}
@@ -473,7 +438,7 @@ export default function AppQRCodeCard({
                   </p>
                 </div>
 
-                <div className="flex flex-col items-center px-6 py-8 text-center">
+                <div className="flex flex-col items-center px-6 pt-8 pb-9 text-center">
                   <div className="rounded-xl border-2 border-[#D4AF37] bg-white p-4">
                     <QRCodeSVG
                       value={effectiveUrl}
@@ -488,17 +453,8 @@ export default function AppQRCodeCard({
                   <p className="mt-6 text-xl font-bold text-[#134E3A]">
                     {t("appQrScanCta")}
                   </p>
-                  <p className="mt-2 max-w-sm text-sm text-muted">
+                  <p className="mt-2.5 max-w-sm text-sm leading-relaxed text-muted">
                     {t("appQrMobileDesc")}
-                  </p>
-
-                  <div className="my-5 h-0.5 w-28 bg-[#D4AF37]" />
-
-                  <p
-                    dir="ltr"
-                    className="latin rounded-lg border border-[#D4AF37] bg-[#FFFDF8] px-5 py-2 text-sm font-bold text-[#134E3A]"
-                  >
-                    {effectiveUrl}
                   </p>
                 </div>
               </div>
