@@ -1,18 +1,23 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { supabase, Book, isSupabaseConfigured } from "@/lib/supabase";
-import { findMemoryCatalogBook, upsertMemoryBook, type MemoryBook } from "@/lib/catalog-memory";
+import {
+  CATALOG_BOOK_UPDATED_EVENT,
+  findMemoryCatalogBook,
+  upsertMemoryBook,
+  type MemoryBook,
+} from "@/lib/catalog-memory";
 import { useI18n, Key } from "@/lib/i18n";
 import { trackEvent } from "@/lib/analytics";
 import Cover from "@/components/Cover";
+import BookEditForm from "@/components/BookEditForm";
 
 export default function BookDetailView({ id }: { id: string | null }) {
   const { t, sub, lng, val, lang, isRtl, dateLocale, numLocale } = useI18n();
-  const router = useRouter();
   const [book, setBook] = useState<Book | null | undefined>(undefined);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [editingBook, setEditingBook] = useState<Book | null>(null);
   const trackedBookIdRef = useRef<string | null>(null);
 
   useEffect(() => {
@@ -72,6 +77,36 @@ export default function BookDetailView({ id }: { id: string | null }) {
       active = false;
       authListener.subscription.unsubscribe();
     };
+  }, []);
+
+  useEffect(() => {
+    if (!isAdmin) {
+      setEditingBook(null);
+    }
+  }, [isAdmin]);
+
+  useEffect(() => {
+    if (!editingBook) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        setEditingBook(null);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [editingBook]);
+
+  useEffect(() => {
+    const onBookUpdated = (event: Event) => {
+      const custom = event as CustomEvent<MemoryBook>;
+      const updated = custom.detail;
+      if (!updated?.id) return;
+      setBook((prev) =>
+        prev && String(prev.id) === String(updated.id) ? { ...prev, ...updated } : prev
+      );
+    };
+    window.addEventListener(CATALOG_BOOK_UPDATED_EVENT, onBookUpdated);
+    return () => window.removeEventListener(CATALOG_BOOK_UPDATED_EVENT, onBookUpdated);
   }, []);
 
   useEffect(() => {
@@ -292,7 +327,11 @@ export default function BookDetailView({ id }: { id: string | null }) {
             {isAdmin && (
               <button
                 type="button"
-                onClick={() => router.push(`/admin/edit/?id=${encodeURIComponent(book.id)}`)}
+                onClick={(e) => {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  setEditingBook(book);
+                }}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-gold/60 bg-gold-soft/60 px-3.5 py-1.5 text-sm font-semibold text-green-900 transition hover:border-green-800 hover:bg-green-800 hover:text-white"
               >
                 <svg
@@ -349,6 +388,29 @@ export default function BookDetailView({ id }: { id: string | null }) {
           </div>
         </div>
       </div>
+
+      {isAdmin && editingBook && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="book-detail-edit-title"
+          onClick={() => setEditingBook(null)}
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/55 p-3 backdrop-blur-xs sm:p-6"
+        >
+          <div onClick={(e) => e.stopPropagation()} className="my-auto w-full max-w-3xl">
+            <BookEditForm
+              initialBook={editingBook}
+              headingId="book-detail-edit-title"
+              showCloseButton
+              onSaved={(savedBook) => {
+                setBook(savedBook);
+                setEditingBook(null);
+              }}
+              onCancel={() => setEditingBook(null)}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }

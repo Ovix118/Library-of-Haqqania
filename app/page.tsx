@@ -7,6 +7,7 @@ import BookCard from "@/components/BookCard";
 import PublicCoverRackScanner from "@/components/PublicCoverRackScanner";
 import DailyHadithAudioButton from "@/components/DailyHadithAudioButton";
 import {
+  CATALOG_BOOK_UPDATED_EVENT,
   getMemoryCatalogBooks,
   mergeMemoryBooks,
   setMemoryCatalogBooks,
@@ -180,9 +181,16 @@ export default function Catalogue() {
     };
 
     window.addEventListener("online", handleOnline);
+    const handleBookUpdated = (event: Event) => {
+      const custom = event as CustomEvent<MemoryBook>;
+      if (!active || !custom.detail?.id) return;
+      setCatalogBooks((prev) => mergeMemoryBooks(prev, [custom.detail]));
+    };
+    window.addEventListener(CATALOG_BOOK_UPDATED_EVENT, handleBookUpdated);
     return () => {
       active = false;
       window.removeEventListener("online", handleOnline);
+      window.removeEventListener(CATALOG_BOOK_UPDATED_EVENT, handleBookUpdated);
     };
   }, []);
 

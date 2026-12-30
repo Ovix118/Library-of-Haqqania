@@ -4,6 +4,8 @@ export type MemoryBook = Book & {
   updated_at?: string | null;
 };
 
+export const CATALOG_BOOK_UPDATED_EVENT = "haqqania-catalog-book-updated";
+
 export function mergeMemoryBooks(existing: MemoryBook[], incoming: MemoryBook[]): MemoryBook[] {
   if (incoming.length === 0) return existing;
   const map = new Map<string, MemoryBook>();
@@ -34,8 +36,29 @@ export function setMemoryCatalogBooks(next: MemoryBook[]): void {
   memoryCatalogBooks = next;
 }
 
-export function upsertMemoryBook(book: MemoryBook): void {
-  memoryCatalogBooks = mergeMemoryBooks(memoryCatalogBooks, [book]);
+export function upsertMemoryBook(book: MemoryBook, options?: { prependIfNew?: boolean }): void {
+  const key = String(book.id);
+  const exists = memoryCatalogBooks.some((b) => String(b.id) === key);
+  if (!exists && options?.prependIfNew) {
+    memoryCatalogBooks = [
+      {
+        ...book,
+        id: key,
+        updated_at: book.updated_at ?? book.created_at ?? null,
+      },
+      ...memoryCatalogBooks,
+    ];
+  } else {
+    memoryCatalogBooks = mergeMemoryBooks(memoryCatalogBooks, [book]);
+  }
+
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(
+      new CustomEvent<MemoryBook>(CATALOG_BOOK_UPDATED_EVENT, {
+        detail: { ...book, id: key },
+      })
+    );
+  }
 }
 
 export function findMemoryCatalogBook(param: string | null | undefined): MemoryBook | null {
