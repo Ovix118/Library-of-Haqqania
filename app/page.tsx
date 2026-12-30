@@ -620,7 +620,7 @@ export default function Catalogue() {
         <span className="text-sm text-muted ltr:ml-auto rtl:mr-auto">{`${n(total)} ${t("results")}`}</span>
       </div>
 
-      {loading ? (
+      {loading && catalogBooks.length === 0 ? (
         <div className="mt-10 rounded-xl border border-dashed border-line bg-card p-10 text-center text-muted">
           {t("loading")}
         </div>

@@ -54,6 +54,16 @@ const dict = {
     ar: "اكتب اسم الكتاب أو المؤلف أو الناشر… (بالعربية أو الأردية أو الإنجليزية)",
     en: "Book, author or publisher… (Urdu, Arabic or English)",
   },
+  adminSearchPh: {
+    ur: "کتاب، مصنف، ناشر یا الماری نمبر لکھیں... (اردو، عربی یا انگریزی)",
+    ar: "اكتب اسم الكتاب أو المؤلف أو الناشر أو رقم الرف... (بالعربية أو الأردية أو الإنجليزية)",
+    en: "Book, author, publisher or rack no... (Urdu, Arabic or English)",
+  },
+  rackFilterLabel: {
+    ur: "الماری کے لحاظ سے فلٹر کریں",
+    ar: "تصفية حسب الرف",
+    en: "Filter by rack",
+  },
   allSubjects: { ur: "تمام فنون", ar: "جميع الفنون", en: "All subjects" },
   allLanguages: { ur: "تمام زبانیں", ar: "جميع اللغات", en: "All languages" },
   onlyAvailable: { ur: "صرف دستیاب کتابیں", ar: "الكتب المتوفرة فقط", en: "Available only" },

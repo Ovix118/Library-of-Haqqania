@@ -17,10 +17,17 @@ export default function BookDetailView({ id }: { id: string | null }) {
 
   useEffect(() => {
     let active = true;
+    let resolvedUserId: string | null | undefined = undefined;
 
     const resolveAdmin = async (
-      user: { app_metadata?: Record<string, unknown> } | null | undefined
+      user: { id?: string; app_metadata?: Record<string, unknown> } | null | undefined
     ) => {
+      const nextUserId = user?.id ?? null;
+      if (resolvedUserId !== undefined && nextUserId === resolvedUserId) {
+        return;
+      }
+      resolvedUserId = nextUserId;
+
       if (!user) {
         if (active) setIsAdmin(false);
         return;
@@ -43,12 +50,19 @@ export default function BookDetailView({ id }: { id: string | null }) {
         void resolveAdmin(data?.user ?? null);
       })
       .catch(() => {
+        resolvedUserId = null;
         if (active) setIsAdmin(false);
       });
 
     const { data: authListener } = supabase.auth.onAuthStateChange((event, session) => {
       if (event === "SIGNED_OUT" || !session?.user) {
-        if (active) setIsAdmin(false);
+        if (resolvedUserId !== null) {
+          resolvedUserId = null;
+          if (active) setIsAdmin(false);
+        }
+        return;
+      }
+      if (event === "TOKEN_REFRESHED" || session.user.id === resolvedUserId) {
         return;
       }
       void resolveAdmin(session.user);

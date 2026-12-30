@@ -1,5 +1,5 @@
 "use client";
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { Session } from "@supabase/supabase-js";
@@ -19,6 +19,10 @@ export default function AdminGate({ children }: { children: ReactNode }) {
   const [err, setErr] = useState("");
   const [busy, setBusy] = useState(false);
 
+  const sessionUserIdRef = useRef<string | null | undefined>(undefined);
+  const resolvedAdminUserIdRef = useRef<string | null>(null);
+  const syncedTokenRef = useRef<string | null>(null);
+
   useEffect(() => {
     return () => {
       setShowPassword(false);
@@ -30,14 +34,42 @@ export default function AdminGate({ children }: { children: ReactNode }) {
     supabase.auth
       .getSession()
       .then(({ data }) => {
-        if (active) setSession(data.session);
+        if (!active) return;
+        sessionUserIdRef.current = data.session?.user?.id ?? null;
+        setSession(data.session);
       })
       .catch(() => {
-        if (active) setSession(null);
+        if (!active) return;
+        sessionUserIdRef.current = null;
+        setSession(null);
       });
-    const { data } = supabase.auth.onAuthStateChange((_e, s) => {
-      if (active) setSession(s);
+
+    const { data } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!active) return;
+      const nextUserId = nextSession?.user?.id ?? null;
+
+      // Ignore repeated SIGNED_IN / TOKEN_REFRESHED for the same user (e.g. tab focus)
+      if (sessionUserIdRef.current !== undefined && nextUserId === sessionUserIdRef.current) {
+        if (
+          event === "TOKEN_REFRESHED" &&
+          nextSession?.access_token &&
+          nextSession.access_token !== syncedTokenRef.current
+        ) {
+          syncedTokenRef.current = nextSession.access_token;
+          fetch("/api/admin/session/", {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${nextSession.access_token}`,
+            },
+          }).catch(() => {});
+        }
+        return;
+      }
+
+      sessionUserIdRef.current = nextUserId;
+      setSession(nextSession);
     });
+
     return () => {
       active = false;
       data.subscription.unsubscribe();
@@ -48,14 +80,23 @@ export default function AdminGate({ children }: { children: ReactNode }) {
     let active = true;
     if (session === undefined) return;
     if (!session) {
+      resolvedAdminUserIdRef.current = null;
+      syncedTokenRef.current = null;
       setIsAdmin(null);
       fetch("/api/admin/session/", { method: "DELETE" }).catch(() => {});
+      return;
+    }
+
+    const userId = session.user.id;
+    // Keep existing admin state intact if this user was already verified
+    if (resolvedAdminUserIdRef.current === userId) {
       return;
     }
 
     setIsAdmin(null);
     (async () => {
       try {
+        syncedTokenRef.current = session.access_token;
         const res = await fetch("/api/admin/session/", {
           method: "POST",
           headers: {
@@ -64,22 +105,33 @@ export default function AdminGate({ children }: { children: ReactNode }) {
         });
         if (!active) return;
         if (res.ok) {
+          resolvedAdminUserIdRef.current = userId;
           setIsAdmin(true);
           return;
         }
         if (res.status === 401 || res.status === 403) {
+          resolvedAdminUserIdRef.current = userId;
           setIsAdmin(false);
           return;
         }
         // Fallback to direct RPC check only if server route is temporarily unreachable
         const { data } = await supabase.rpc("is_admin");
-        if (active) setIsAdmin(Boolean(data));
+        if (active) {
+          resolvedAdminUserIdRef.current = userId;
+          setIsAdmin(Boolean(data));
+        }
       } catch {
         try {
           const { data } = await supabase.rpc("is_admin");
-          if (active) setIsAdmin(Boolean(data));
+          if (active) {
+            resolvedAdminUserIdRef.current = userId;
+            setIsAdmin(Boolean(data));
+          }
         } catch {
-          if (active) setIsAdmin(false);
+          if (active) {
+            resolvedAdminUserIdRef.current = userId;
+            setIsAdmin(false);
+          }
         }
       }
     })();
@@ -112,15 +164,7 @@ export default function AdminGate({ children }: { children: ReactNode }) {
       }
     };
 
-    const onFocusOrVisible = () => {
-      if (document.visibilityState === "visible") {
-        void refreshCount();
-      }
-    };
-
     window.addEventListener(DONATIONS_CHANGED_EVENT, onDonationsChanged);
-    window.addEventListener("focus", refreshCount);
-    document.addEventListener("visibilitychange", onFocusOrVisible);
 
     const channel = supabase
       .channel("admin-pending-donations")
@@ -136,8 +180,6 @@ export default function AdminGate({ children }: { children: ReactNode }) {
     return () => {
       active = false;
       window.removeEventListener(DONATIONS_CHANGED_EVENT, onDonationsChanged);
-      window.removeEventListener("focus", refreshCount);
-      document.removeEventListener("visibilitychange", onFocusOrVisible);
       void supabase.removeChannel(channel);
     };
   }, [isAdmin, pathname]);

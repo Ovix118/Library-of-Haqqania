@@ -1,5 +1,5 @@
 "use client";
-import { Suspense, useEffect, useRef, useState } from "react";
+import { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase, Book, BOOK_COLUMNS } from "@/lib/supabase";
@@ -10,12 +10,31 @@ import Cover from "@/components/Cover";
 type Page = { total: number; rows: Book[] };
 const PAGE = 50;
 
+function toLatinDigits(value: string): string {
+  return value
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+}
+
+function compareNaturalRack(a: string, b: string): number {
+  return toLatinDigits(a).localeCompare(toLatinDigits(b), undefined, {
+    numeric: true,
+    sensitivity: "base",
+  });
+}
+
+function normalizeRack(val: string | null | undefined): string {
+  return (val ?? "").trim();
+}
+
 function Manage() {
   const { t, sub, numLocale } = useI18n();
   const router = useRouter();
   const searchParams = useSearchParams();
   const fromCoverOcr = searchParams.get("from") === "cover-ocr";
   const [q, setQ] = useState("");
+  const [shelfFilter, setShelfFilter] = useState("");
+  const [catalogRawShelves, setCatalogRawShelves] = useState<string[]>([]);
   const [books, setBooks] = useState<Book[] | null>(null);
   const [total, setTotal] = useState(0);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -30,8 +49,73 @@ function Manage() {
     }
   }, [fromCoverOcr, router]);
 
+  useEffect(() => {
+    if (fromCoverOcr) return;
+    let active = true;
+
+    const loadCatalogRacks = async () => {
+      const BATCH_SIZE = 1000;
+      const rawValues: string[] = [];
+      let offset = 0;
+
+      try {
+        while (active) {
+          const { data, error } = await supabase
+            .from("books")
+            .select("shelf")
+            .not("shelf", "is", null)
+            .range(offset, offset + BATCH_SIZE - 1);
+
+          if (!active || error || !data) break;
+          for (const row of data as Array<{ shelf: string | null }>) {
+            if (row.shelf && row.shelf.trim()) {
+              rawValues.push(row.shelf);
+            }
+          }
+          if (data.length < BATCH_SIZE) break;
+          offset += BATCH_SIZE;
+        }
+        if (active) {
+          setCatalogRawShelves(rawValues);
+        }
+      } catch {
+        // Fallback to currently loaded rows if rack metadata lookup fails
+      }
+    };
+
+    void loadCatalogRacks();
+    return () => {
+      active = false;
+    };
+  }, [fromCoverOcr]);
+
+  const rackLookup = useMemo(() => {
+    const rawByNormalized = new Map<string, Set<string>>();
+    const addRaw = (raw: string | null | undefined) => {
+      if (!raw) return;
+      const trimmed = raw.trim();
+      if (!trimmed) return;
+      let bucket = rawByNormalized.get(trimmed);
+      if (!bucket) {
+        bucket = new Set<string>();
+        rawByNormalized.set(trimmed, bucket);
+      }
+      bucket.add(raw);
+    };
+
+    for (const raw of catalogRawShelves) addRaw(raw);
+    for (const b of books ?? []) addRaw(b.shelf);
+
+    const options = Array.from(rawByNormalized.keys()).sort(compareNaturalRack);
+    return { options, rawByNormalized };
+  }, [catalogRawShelves, books]);
+
   const fetchPage = async (offset: number): Promise<{ page: Page; error: string | null }> => {
     const trimmed = q.trim();
+    const activeRack = shelfFilter.trim();
+    const rawRackMatches = activeRack
+      ? Array.from(rackLookup.rawByNormalized.get(activeRack) ?? [activeRack])
+      : null;
 
     let query = supabase
       .from("books")
@@ -39,6 +123,13 @@ function Manage() {
       .order("created_at", { ascending: false })
       .order("id", { ascending: false })
       .range(offset, offset + PAGE - 1);
+
+    if (rawRackMatches && rawRackMatches.length > 0) {
+      query =
+        rawRackMatches.length === 1
+          ? query.eq("shelf", rawRackMatches[0])
+          : query.in("shelf", rawRackMatches);
+    }
 
     if (trimmed) {
       const safe = trimmed.replace(/[,()]/g, " ").trim();
@@ -66,16 +157,23 @@ function Manage() {
       only_available: false,
     });
     if (!rpc.error && rpc.data) {
-      const allRows = Array.isArray(rpc.data)
+      const rawRows = Array.isArray(rpc.data)
         ? (rpc.data as Book[])
         : ((rpc.data as { rows?: Book[] } | null)?.rows ?? []);
-      const totalCount = Array.isArray(rpc.data)
-        ? allRows.length
-        : ((rpc.data as { total?: number } | null)?.total ?? allRows.length);
+      const filteredRows = activeRack
+        ? rawRows.filter(
+            (row) => normalizeRack(row.shelf).toLowerCase() === activeRack.toLowerCase()
+          )
+        : rawRows;
+      const totalCount = activeRack
+        ? filteredRows.length
+        : Array.isArray(rpc.data)
+          ? filteredRows.length
+          : ((rpc.data as { total?: number } | null)?.total ?? filteredRows.length);
       return {
         page: {
           total: totalCount,
-          rows: Array.isArray(rpc.data) ? allRows.slice(offset, offset + PAGE) : allRows,
+          rows: Array.isArray(rpc.data) || activeRack ? filteredRows.slice(offset, offset + PAGE) : filteredRows,
         },
         error: null,
       };
@@ -105,7 +203,7 @@ function Manage() {
     }, q ? 250 : 0);
     return () => clearTimeout(tm);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [q, fromCoverOcr]);
+  }, [q, shelfFilter, fromCoverOcr]);
 
   const loadMore = async () => {
     if (!books) return;
@@ -204,16 +302,16 @@ function Manage() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex flex-wrap items-center gap-2.5 lg:flex-nowrap">
         <Link
           href="/admin/edit/"
-          className="inline-flex items-center gap-1.5 rounded-lg bg-[#134E3A] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-green-900"
+          className="inline-flex h-11 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#134E3A] px-4 text-sm font-semibold text-white shadow-xs transition hover:bg-green-900"
         >
           <span>+ {t("addNewBook")}</span>
         </Link>
         <Link
           href="/admin/import/"
-          className="inline-flex items-center rounded-lg border border-[#134E3A] bg-card px-4 py-2.5 text-sm font-semibold text-[#134E3A] transition hover:bg-green-900/5"
+          className="inline-flex h-11 shrink-0 items-center whitespace-nowrap rounded-lg border border-[#134E3A] bg-card px-4 text-sm font-semibold text-[#134E3A] transition hover:bg-green-900/5"
         >
           {t("importExcelCsv")}
         </Link>
@@ -222,20 +320,49 @@ function Manage() {
           onClick={downloadBackup}
           disabled={saving}
           title={t("backupHelp")}
-          className="inline-flex items-center rounded-lg border border-line bg-paper/70 px-4 py-2.5 text-sm font-medium text-ink transition hover:bg-gold-soft/40 disabled:opacity-60"
+          className="inline-flex h-11 shrink-0 items-center whitespace-nowrap rounded-lg border border-line bg-paper/70 px-4 text-sm font-medium text-ink transition hover:bg-gold-soft/40 disabled:opacity-60"
         >
           {saving ? t("loading") : t("downloadBackupBtn")}
         </button>
-        <input
-          id="admin-books-search"
-          name="admin-books-search"
-          aria-label={t("searchPh")}
-          type="search"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-          placeholder={t("searchPh")}
-          className="w-full rounded-lg border border-line bg-card px-3 py-2.5 text-sm sm:w-auto sm:min-w-56 sm:flex-1"
-        />
+        <div className="flex w-full min-w-0 items-center gap-2.5 lg:w-auto lg:flex-1">
+          <input
+            id="admin-books-search"
+            name="admin-books-search"
+            aria-label={t("adminSearchPh")}
+            type="search"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder={t("adminSearchPh")}
+            className="h-11 min-w-0 flex-1 rounded-lg border border-line bg-white px-3 text-sm text-[#143326] placeholder:text-muted/75 focus:border-[#134E3A] focus:outline-none"
+          />
+          <div className="relative w-36 shrink-0 sm:w-44">
+            <select
+              id="admin-books-rack-filter"
+              name="admin-books-rack-filter"
+              aria-label={t("rackFilterLabel")}
+              value={shelfFilter}
+              onChange={(e) => setShelfFilter(e.target.value)}
+              className="h-11 w-full appearance-none truncate rounded-lg border border-[#b8923a]/70 bg-white px-3 pe-8 text-sm whitespace-nowrap text-[#143326] transition hover:border-[#134E3A]/60 focus:border-[#134E3A] focus:outline-none"
+            >
+              <option value="">{t("allShelves")}</option>
+              {rackLookup.options.map((rack) => (
+                <option key={rack} value={rack}>
+                  {rack}
+                </option>
+              ))}
+            </select>
+            <svg
+              className="pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-[#143326]/70 ltr:right-2.5 rtl:left-2.5"
+              viewBox="0 0 20 20"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.75"
+              aria-hidden="true"
+            >
+              <path strokeLinecap="round" strokeLinejoin="round" d="m6 8 4 4 4-4" />
+            </svg>
+          </div>
+        </div>
       </div>
       {actionErr && (
         <p role="alert" className="mt-3 rounded-lg bg-no-soft px-3.5 py-2 text-sm text-no">
